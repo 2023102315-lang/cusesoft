@@ -13,6 +13,7 @@ const zipPath = path.join(distDir, zipName);
 
 const excludedServerData = new Set([
   path.normalize('server/data/db.json'),
+  path.normalize('server/data/settings.json'),
   path.normalize('server/data/outbox'),
   path.normalize('server/data/.session-secret'),
 ]);
@@ -52,6 +53,7 @@ const itemsToCopy = [
   'server',
   'public',
   'scripts',
+  'supabase',
   'package.json',
   'package-lock.json',
   '.env.example',

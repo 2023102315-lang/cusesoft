@@ -285,8 +285,25 @@
         </nav>
 
         <div id="tabOverview" class="admin-tab-pane">
+          <div class="admin-alerts" id="adminAlerts" hidden></div>
           <div class="admin-stats" id="overviewStats"></div>
           <div class="admin-overview-grid">
+            <section class="admin-panel-box">
+              <div class="admin-box-head">
+                <h2>Pedidos recientes</h2>
+                <button class="btn btn-ghost btn-sm" type="button" data-goto-tab="orders">Ver todos →</button>
+              </div>
+              <div class="admin-recent-list" id="recentOrdersList"></div>
+            </section>
+
+            <section class="admin-panel-box">
+              <div class="admin-box-head">
+                <h2>Productos destacados por ventas</h2>
+                <button class="btn btn-ghost btn-sm" type="button" data-goto-tab="products">Catálogo →</button>
+              </div>
+              <div class="admin-top-list" id="topProductsList"></div>
+            </section>
+
             <section class="admin-panel-box">
               <div class="admin-box-head">
                 <h2>Estado del sistema</h2>
@@ -319,7 +336,10 @@
           <div class="admin-stats" id="stats"></div>
           <div class="admin-toolbar">
             <div class="admin-filters" id="filters" role="group" aria-label="Filtrar pedidos"></div>
-            <input class="input admin-search" id="ordersSearch" type="search" placeholder="Buscar por ID, cliente, correo o código...">
+            <div class="admin-toolbar-group">
+              <input class="input admin-search" id="ordersSearch" type="search" placeholder="Buscar por código, cliente, correo...">
+              <button class="btn btn-ghost btn-sm" id="exportOrdersBtn" type="button">Exportar CSV</button>
+            </div>
           </div>
           <div class="admin-orders" id="orders"></div>
           <p class="admin-empty" id="empty" hidden>No hay pedidos con este filtro.</p>
@@ -327,7 +347,18 @@
 
         <div id="tabProducts" class="admin-tab-pane" hidden>
           <div class="admin-toolbar">
-            <input class="input admin-search" id="productsSearch" type="search" placeholder="Buscar producto o categoría...">
+            <div class="admin-toolbar-group">
+              <input class="input admin-search" id="productsSearch" type="search" placeholder="Buscar producto, categoría o archivo...">
+              <select class="input admin-select" id="productsCategoryFilter" aria-label="Filtrar por categoría">
+                <option value="all">Todas las categorías</option>
+              </select>
+              <select class="input admin-select" id="productsStatusFilter" aria-label="Filtrar por estado">
+                <option value="all">Todos los estados</option>
+                <option value="active">Solo activos</option>
+                <option value="paused">Solo pausados</option>
+                <option value="missing-file">Sin archivo</option>
+              </select>
+            </div>
             <button class="btn btn-primary btn-sm" id="newProductBtn" type="button">+ Nuevo producto</button>
           </div>
           <div class="admin-products-grid" id="productsList"></div>
@@ -336,7 +367,16 @@
 
         <div id="tabUsers" class="admin-tab-pane" hidden>
           <div class="admin-toolbar">
-            <input class="input admin-search" id="usersSearch" type="search" placeholder="Buscar usuario por nombre o correo...">
+            <div class="admin-toolbar-group">
+              <input class="input admin-search" id="usersSearch" type="search" placeholder="Buscar usuario por nombre o correo...">
+              <select class="input admin-select" id="usersFilter" aria-label="Filtrar usuarios">
+                <option value="all">Todos los usuarios</option>
+                <option value="buyers">Con compras</option>
+                <option value="admins">Administradores</option>
+                <option value="google">Google</option>
+                <option value="email">Correo / OTP</option>
+              </select>
+            </div>
             <span class="admin-count-label" id="usersCountLabel"></span>
           </div>
           <div class="admin-users-list" id="usersList"></div>
@@ -362,7 +402,15 @@
                 <div class="field">
                   <label for="setYapeQr">Imagen de QR oficial (opcional)</label>
                   <input class="input" id="setYapeQr" type="text" placeholder="/assets/yape-qr.png">
-                  <span class="field-hint">Si queda vacío, el checkout genera un QR automático con el monto del pedido.</span>
+                  <div class="admin-upload-row">
+                    <label class="btn btn-ghost btn-sm admin-upload-btn" for="yapeQrUpload">Subir imagen QR</label>
+                    <input id="yapeQrUpload" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>
+                    <button class="btn btn-ghost btn-sm" type="button" id="clearYapeQrBtn">Usar QR automático</button>
+                  </div>
+                  <div class="admin-qr-preview" id="yapeQrPreviewBox">
+                    <img id="yapeQrPreviewImg" alt="Vista previa del QR de Yape" hidden>
+                    <span id="yapeQrPreviewEmpty">QR automático activo (se genera con el monto de cada pedido).</span>
+                  </div>
                 </div>
               </div>
             </section>
@@ -393,7 +441,7 @@
             <section class="admin-panel-box admin-settings-full">
               <div class="admin-box-head">
                 <h2>Productos destacados</h2>
-                <span class="admin-count-label">Los primeros 2 se muestran en la portada principal</span>
+                <span class="admin-count-label" id="featuredCountLabel">Los primeros 2 se muestran en la portada principal</span>
               </div>
               <div class="admin-featured-picker" id="featuredPicker"></div>
               <div class="admin-form-actions" style="margin-top:18px;">
@@ -501,83 +549,165 @@
   </div>
 
   <div class="modal" id="productEditorModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="productEditorTitle">
-    <div class="modal-panel modal-md">
-      <button class="modal-close" type="button" id="closeProductEditor" aria-label="Cerrar">
-        <svg viewBox="0 0 24 24" fill="none"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
-      </button>
-      <div class="modal-head">
-        <span class="eyebrow">Catálogo</span>
-        <h2 id="productEditorTitle">Nuevo producto</h2>
+    <div class="modal-panel modal-product-editor">
+      <div class="admin-editor-head">
+        <div>
+          <span class="eyebrow">Catálogo</span>
+          <h2 id="productEditorTitle">Nuevo producto</h2>
+          <p class="admin-editor-sub" id="productEditorSubtitle">Completa los datos y sube una portada JPEG, PNG o WebP (máx. 5 MB).</p>
+        </div>
+        <button class="modal-close" type="button" id="closeProductEditor" aria-label="Cerrar editor">
+          <svg viewBox="0 0 24 24" fill="none"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+        </button>
       </div>
-      <form id="productEditorForm" class="admin-product-form" novalidate>
+
+      <form id="productEditorForm" class="admin-editor-form" novalidate>
         <input type="hidden" id="prodId">
-        <div class="admin-form-grid">
-          <div class="field">
-            <label for="prodName">Nombre *</label>
-            <input class="input" id="prodName" type="text" required placeholder="Ej. Kit Notion Freelance">
-          </div>
-          <div class="field">
-            <label for="prodCategory">Categoría *</label>
-            <input class="input" id="prodCategory" type="text" required placeholder="Ej. Plantillas">
+        <input type="hidden" id="prodCover">
+        <input type="hidden" id="prodCoverPath">
+        <datalist id="availableCategoriesList"></datalist>
+        <datalist id="availableFilesList"></datalist>
+
+        <div class="admin-editor-body">
+          <div class="admin-editor-layout">
+            <div class="admin-editor-col">
+              <fieldset class="admin-form-section">
+                <legend>Información</legend>
+                <div class="admin-form-grid">
+                  <div class="field">
+                    <label for="prodName">Nombre del producto *</label>
+                    <input class="input" id="prodName" type="text" required aria-describedby="err-prodName" placeholder="Ej. Kit Notion Freelance">
+                    <p class="field-error" id="err-prodName" role="alert" hidden></p>
+                  </div>
+                  <div class="field">
+                    <label for="prodCategory">Categoría *</label>
+                    <input class="input" id="prodCategory" type="text" list="availableCategoriesList" required aria-describedby="err-prodCategory" placeholder="Ej. Plantillas">
+                    <p class="field-error" id="err-prodCategory" role="alert" hidden></p>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="prodTagline">Subtítulo corto</label>
+                  <input class="input" id="prodTagline" type="text" placeholder="Resumen atractivo en una línea">
+                </div>
+                <div class="field">
+                  <label for="prodDescription">Descripción</label>
+                  <textarea class="input admin-textarea-desc" id="prodDescription" rows="5" placeholder="Describe qué incluye, para quién es y cómo ayuda al comprador..."></textarea>
+                </div>
+                <div class="field">
+                  <label for="prodIncludes">Contenido incluido</label>
+                  <textarea class="input" id="prodIncludes" rows="4" placeholder="12 plantillas listas para duplicar&#10;Guía de configuración en PDF&#10;Actualizaciones gratuitas"></textarea>
+                  <span class="field-hint">Escribe un elemento por línea. Se mostrará en la ficha del producto.</span>
+                </div>
+              </fieldset>
+
+              <fieldset class="admin-form-section">
+                <legend>Precios</legend>
+                <div class="admin-form-grid">
+                  <div class="field">
+                    <label for="prodPrice">Precio actual (S/) *</label>
+                    <input class="input" id="prodPrice" type="number" step="0.10" min="0.10" required aria-describedby="err-prodPrice" placeholder="49.90">
+                    <p class="field-error" id="err-prodPrice" role="alert" hidden></p>
+                  </div>
+                  <div class="field">
+                    <label for="prodCompareAt">Precio anterior (opcional)</label>
+                    <input class="input" id="prodCompareAt" type="number" step="0.10" min="0" aria-describedby="err-prodCompareAt" placeholder="79.90">
+                    <p class="field-error" id="err-prodCompareAt" role="alert" hidden></p>
+                  </div>
+                </div>
+                <span class="field-hint">Si indicas un precio anterior, debe ser mayor al actual para mostrar el descuento.</span>
+              </fieldset>
+
+              <fieldset class="admin-form-section">
+                <legend>Entrega</legend>
+                <div class="admin-form-grid">
+                  <div class="field">
+                    <label for="prodFileName">Archivo descargable</label>
+                    <input class="input" id="prodFileName" type="text" list="availableFilesList" placeholder="archivo.zip">
+                    <div class="admin-upload-row">
+                      <label class="btn btn-ghost btn-sm admin-upload-btn" for="prodFileUpload">Subir archivo</label>
+                      <input id="prodFileUpload" type="file" hidden>
+                      <span class="field-hint" id="prodFileUploadStatus">Se guarda en server/files.</span>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="prodFileType">Formato / tipo</label>
+                    <input class="input" id="prodFileType" type="text" placeholder="PDF, ZIP, MP4...">
+                    <span class="field-hint">Etiqueta visible en la ficha y correo de entrega.</span>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="prodYoutubeUrl">Video de instrucciones (URL opcional)</label>
+                  <input class="input" id="prodYoutubeUrl" type="url" aria-describedby="err-prodYoutubeUrl" placeholder="https://www.youtube.com/watch?v=...">
+                  <p class="field-error" id="err-prodYoutubeUrl" role="alert" hidden></p>
+                </div>
+              </fieldset>
+            </div>
+
+            <div class="admin-editor-col">
+              <fieldset class="admin-form-section">
+                <legend>Portada</legend>
+                <div class="admin-cover-stage">
+                  <img id="prodCoverPreview" src="/assets/covers/freelance-os.svg" alt="Vista previa de la portada del producto">
+                  <span class="admin-cover-badge" id="prodCoverBadge">Actual</span>
+                </div>
+
+                <div class="admin-cover-meta" id="prodCoverMeta">Portada predeterminada</div>
+
+                <div
+                  class="admin-cover-dropzone"
+                  id="prodCoverDropzone"
+                  role="button"
+                  tabindex="0"
+                  aria-label="Seleccionar o arrastrar imagen de portada JPEG, PNG o WebP hasta 5 MB"
+                  aria-describedby="err-prodCover"
+                >
+                  <input id="prodCoverUpload" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+                  <strong>Arrastra una imagen aquí o haz clic para elegir</strong>
+                  <span>Formatos permitidos: JPEG, PNG o WebP · Máximo 5 MB</span>
+                </div>
+
+                <div class="admin-cover-actions">
+                  <button class="btn btn-ghost btn-sm" type="button" id="prodCoverPickBtn">Reemplazar imagen</button>
+                  <button class="btn btn-ghost btn-sm" type="button" id="prodCoverRestoreBtn" hidden>Restaurar original</button>
+                </div>
+                <p class="field-error" id="err-prodCover" role="alert" hidden></p>
+
+                <div class="field" style="margin-top:6px;">
+                  <label for="prodAccent">Color de acento</label>
+                  <div class="admin-accent-row">
+                    <input class="input admin-color-input" id="prodAccent" type="color" value="#8b5cf6">
+                    <span class="field-hint">Color decorativo asociado al producto.</span>
+                  </div>
+                </div>
+              </fieldset>
+
+              <fieldset class="admin-form-section">
+                <legend>Publicación</legend>
+                <div class="field">
+                  <label for="prodBadge">Badge destacado (opcional)</label>
+                  <input class="input" id="prodBadge" type="text" placeholder="Ej. Más vendido, Nuevo...">
+                </div>
+                <label class="admin-check-row">
+                  <input type="checkbox" id="prodActive" checked>
+                  <span>
+                    <strong>Producto visible en el catálogo</strong>
+                    <small>Si lo desmarcas, quedará pausado y oculto en la tienda pública.</small>
+                  </span>
+                </label>
+              </fieldset>
+            </div>
           </div>
         </div>
-        <div class="field">
-          <label for="prodTagline">Subtítulo corto</label>
-          <input class="input" id="prodTagline" type="text" placeholder="Resumen en una línea">
-        </div>
-        <div class="field">
-          <label for="prodDescription">Descripción</label>
-          <textarea class="input" id="prodDescription" rows="3" placeholder="Detalle del producto digital"></textarea>
-        </div>
-        <div class="admin-form-grid">
-          <div class="field">
-            <label for="prodPrice">Precio (S/) *</label>
-            <input class="input" id="prodPrice" type="number" step="0.10" min="0.1" required placeholder="49.90">
+
+        <div class="admin-editor-foot">
+          <div class="admin-editor-status">
+            <p class="admin-error" id="prodFormError" role="alert" hidden></p>
+            <span class="admin-dirty-hint" id="prodDirtyHint" hidden>Tienes cambios sin guardar</span>
           </div>
-          <div class="field">
-            <label for="prodCompareAt">Precio anterior (opcional)</label>
-            <input class="input" id="prodCompareAt" type="number" step="0.10" min="0" placeholder="79.90">
+          <div class="admin-form-actions">
+            <button class="btn btn-ghost" type="button" id="cancelProductEditor">Cancelar</button>
+            <button class="btn btn-primary" type="submit" id="saveProductBtn">Guardar producto</button>
           </div>
-        </div>
-        <div class="admin-form-grid">
-          <div class="field">
-            <label for="prodFileName">Archivo descargable</label>
-            <input class="input" id="prodFileName" type="text" list="availableFilesList" placeholder="archivo.zip">
-            <datalist id="availableFilesList"></datalist>
-          </div>
-          <div class="field">
-            <label for="prodFileType">Tipo de archivo</label>
-            <input class="input" id="prodFileType" type="text" placeholder="ZIP, PDF...">
-          </div>
-        </div>
-        <div class="admin-form-grid">
-          <div class="field">
-            <label for="prodCover">Ruta de portada</label>
-            <input class="input" id="prodCover" type="text" placeholder="/assets/covers/freelance-os.svg">
-          </div>
-          <div class="field">
-            <label for="prodAccent">Color de acento</label>
-            <input class="input" id="prodAccent" type="color" value="#8b5cf6" style="height:44px;padding:4px 8px;">
-          </div>
-        </div>
-        <div class="admin-form-grid">
-          <div class="field">
-            <label for="prodBadge">Badge (opcional)</label>
-            <input class="input" id="prodBadge" type="text" placeholder="Nuevo, Popular...">
-          </div>
-          <div class="field">
-            <label for="prodYoutubeUrl">Video YouTube (opcional)</label>
-            <input class="input" id="prodYoutubeUrl" type="url" placeholder="https://www.youtube.com/watch?v=...">
-          </div>
-        </div>
-        <div class="field">
-          <label for="prodIncludes">Incluye (una línea por elemento)</label>
-          <textarea class="input" id="prodIncludes" rows="3" placeholder="Plantilla editable&#10;Guía en PDF&#10;Actualizaciones"></textarea>
-        </div>
-        <p class="admin-error" id="prodFormError" role="alert" hidden></p>
-        <div class="admin-form-actions">
-          <button class="btn btn-ghost" type="button" id="cancelProductEditor">Cancelar</button>
-          <button class="btn btn-primary" type="submit" id="saveProductBtn">Guardar producto</button>
         </div>
       </form>
     </div>

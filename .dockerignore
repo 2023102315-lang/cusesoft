@@ -9,3 +9,9 @@ server/data/db.json
 server/data/outbox/
 server/data/.session-secret
 *.log
+
+.env.*
+!.env.example
+output/
+server/data/settings.json
+server/data/*.tmp

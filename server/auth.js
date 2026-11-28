@@ -1,9 +1,10 @@
 import crypto from 'node:crypto';
 import { OAuth2Client } from 'google-auth-library';
 import { config } from './config.js';
-import { getDb, publicUser, saveDb } from './models/db.js';
+import { cacheUser, getDb, publicUser, saveDb } from './models/db.js';
 import { otpEmail } from './emails.js';
 import { sendMail } from './mailer.js';
+import { createRemoteUser, findRemoteUser, patchRemoteUser, syncGoogleUser } from './supabase.js';
 import {
   HttpError,
   hashOtp,
@@ -38,17 +39,20 @@ export function endSession(res) {
   res.clearCookie(SESSION_COOKIE, { path: '/' });
 }
 
-export function currentUser(req) {
+export async function currentUser(req) {
   const token = parseCookies(req.headers.cookie || '')[SESSION_COOKIE];
   if (!token) return null;
   const payload = verifyPayload(token, config.sessionSecret);
   if (!payload) return null;
-  return getDb().users.find((user) => user.id === payload.uid) || null;
+  const user = await findRemoteUser('id', payload.uid);
+  return user ? cacheUser(user) : null;
 }
 
-export function attachUser(req, _res, next) {
-  req.user = currentUser(req);
-  next();
+export async function attachUser(req, _res, next) {
+  try {
+    req.user = await currentUser(req);
+    next();
+  } catch (error) { next(error); }
 }
 
 export function requireAuth(req, _res, next) {
@@ -69,7 +73,7 @@ export async function requestOtp({ email, mode = 'login', name, lastName, birthY
   }
 
   const db = getDb();
-  const existing = db.users.find((user) => user.email === normalized);
+  const existing = await findRemoteUser('email', normalized);
   let profile = null;
 
   if (mode === 'signup') {
@@ -171,7 +175,7 @@ export async function requestOtp({ email, mode = 'login', name, lastName, birthY
   };
 }
 
-export function verifyOtp({ email, code }) {
+export async function verifyOtp({ email, code }) {
   const normalized = normalizeEmail(email);
   if (!isValidEmail(normalized)) {
     throw new HttpError(400, 'Ingresa un correo electrónico válido.', 'INVALID_EMAIL');
@@ -215,7 +219,7 @@ export function verifyOtp({ email, code }) {
 
   let user;
   if (entry.mode === 'signup') {
-    if (db.users.some((candidate) => candidate.email === normalized)) {
+    if (await findRemoteUser('email', normalized)) {
       saveDb();
       throw new HttpError(409, 'Ya existe una cuenta con este correo. Inicia sesión.', 'ACCOUNT_EXISTS');
     }
@@ -229,9 +233,10 @@ export function verifyOtp({ email, code }) {
       provider: 'email',
       createdAt: new Date().toISOString(),
     };
-    db.users.push(user);
+    user = cacheUser(await createRemoteUser(user));
   } else {
-    user = db.users.find((candidate) => candidate.email === normalized);
+    user = await findRemoteUser('email', normalized);
+    if (user) cacheUser(user);
     if (!user) {
       saveDb();
       throw new HttpError(404, 'No encontramos tu cuenta. Vuelve a crear una.', 'ACCOUNT_NOT_FOUND');
@@ -271,14 +276,13 @@ export async function loginWithGoogle(credential) {
   }
 
   const email = normalizeEmail(payload.email);
-  const db = getDb();
-  let user =
-    db.users.find((candidate) => candidate.googleSub === payload.sub) ||
-    db.users.find((candidate) => candidate.email === email);
+  let user = await findRemoteUser('email', email);
 
+  if (user?.googleSub && user.googleSub !== payload.sub) {
+    throw new HttpError(409, 'Ese correo ya está vinculado a otra cuenta de Google.');
+  }
   if (user) {
-    if (!user.googleSub) user.googleSub = payload.sub;
-    if (!user.avatar) user.avatar = payload.picture || null;
+    user = { ...user, googleSub: user.googleSub || payload.sub, avatar: user.avatar || payload.picture || null };
   } else {
     user = {
       id: crypto.randomUUID(),
@@ -291,20 +295,17 @@ export async function loginWithGoogle(credential) {
       googleSub: payload.sub,
       createdAt: new Date().toISOString(),
     };
-    db.users.push(user);
   }
-  saveDb();
-  return user;
+  user = await syncGoogleUser(user);
+  return cacheUser(user);
 }
 
-export function updateBirthYear(user, birthYear) {
+export async function updateBirthYear(user, birthYear) {
   const year = Number(birthYear);
   if (!isAdultBirthYear(year)) {
     throw new HttpError(400, 'Ingresa un año de nacimiento válido (debes tener al menos 13 años).', 'INVALID_BIRTHYEAR');
   }
-  user.birthYear = year;
-  saveDb();
-  return user;
+  return cacheUser(await patchRemoteUser(user.id, { birth_year: year }));
 }
 
 function hashPassword(password) {
@@ -322,13 +323,13 @@ function verifyPassword(password, stored) {
   return crypto.timingSafeEqual(derived, expected);
 }
 
-export function registerWithPassword({ email, password, name, lastName, birthYear }) {
+export async function registerWithPassword({ email, password, name, lastName, birthYear }) {
   const normalized = normalizeEmail(email);
   if (!isValidEmail(normalized)) {
     throw new HttpError(400, 'Ingresa un correo electrónico válido.', 'INVALID_EMAIL');
   }
   const db = getDb();
-  if (db.users.some((candidate) => candidate.email === normalized)) {
+  if (await findRemoteUser('email', normalized)) {
     throw new HttpError(409, 'Ya existe una cuenta con este correo. Inicia sesión.', 'ACCOUNT_EXISTS');
   }
 
@@ -361,12 +362,10 @@ export function registerWithPassword({ email, password, name, lastName, birthYea
     passwordHash: hashPassword(rawPassword),
     createdAt: new Date().toISOString(),
   };
-  db.users.push(user);
-  saveDb();
-  return user;
+  return cacheUser(await createRemoteUser(user));
 }
 
-export function loginWithPassword({ email, password }) {
+export async function loginWithPassword({ email, password }) {
   const normalized = normalizeEmail(email);
   if (!isValidEmail(normalized)) {
     throw new HttpError(400, 'Ingresa un correo electrónico válido.', 'INVALID_EMAIL');
@@ -377,7 +376,7 @@ export function loginWithPassword({ email, password }) {
   }
 
   const db = getDb();
-  let user = db.users.find((candidate) => candidate.email === normalized);
+  let user = await findRemoteUser('email', normalized);
   const adminEmail = normalizeEmail(config.adminUser);
 
   if (adminEmail && normalized === adminEmail && config.adminPassword && rawPassword === config.adminPassword) {
@@ -394,13 +393,11 @@ export function loginWithPassword({ email, password }) {
         passwordHash: hashPassword(rawPassword),
         createdAt: new Date().toISOString(),
       };
-      db.users.push(user);
-      saveDb();
+      user = cacheUser(await createRemoteUser(user));
     } else if (user.role !== 'admin') {
-      user.role = 'admin';
-      saveDb();
+      user = cacheUser(await patchRemoteUser(user.id, { role: 'admin' }));
     }
-    return user;
+    return cacheUser(user);
   }
 
   if (!user) {
@@ -417,5 +414,5 @@ export function loginWithPassword({ email, password }) {
     throw new HttpError(401, 'Correo o contraseña incorrectos.', 'INVALID_CREDENTIALS');
   }
 
-  return user;
+  return cacheUser(user);
 }

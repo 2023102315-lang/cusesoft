@@ -63,6 +63,11 @@ export const config = {
   orderTtlMs: 30 * 60 * 1000,
   downloadTtlMs: 7 * 24 * 60 * 60 * 1000,
   googleClientId: process.env.GOOGLE_CLIENT_ID || '',
+  supabase: {
+    url: (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, ''),
+    secretKey: (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim(),
+    coversBucket: (process.env.SUPABASE_COVERS_BUCKET || 'product-covers').trim(),
+  },
   yape: {
     name: process.env.YAPE_NAME || 'CuseSoft Store',
     phone: process.env.YAPE_PHONE || '999 999 999',

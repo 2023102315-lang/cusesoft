@@ -172,30 +172,5 @@
     "fileType": "PDF",
     "fileName": "Deploy-sin-miedo-CuseSoft.pdf",
     "tutorialUrl": "https://www.youtube.com/watch?v=aqz-KE-bpKQ"
-  },
-  {
-    "id": "css-moderno",
-    "name": "CSS moderno",
-    "category": "Cursos",
-    "tagline": "Grid, flexbox, animaciones y diseño responsive.",
-    "description": "Curso enfocado en el CSS que se usa hoy: layouts con Grid y Flexbox, variables, container queries, animaciones fluidas y accesibilidad. Cada módulo termina con un componente real que puedes reutilizar en tus proyectos.",
-    "price": 69.9,
-    "compareAt": 99.9,
-    "cover": "/assets/covers/css-moderno.svg",
-    "accent": "#a855f7",
-    "includes": [
-      "5 módulos en video (4 horas)",
-      "Componentes reutilizables",
-      "Proyecto final responsive",
-      "Código fuente y ejercicios",
-      "Certificado de finalización"
-    ],
-    "rating": 4.8,
-    "reviews": 73,
-    "sales": 620,
-    "badge": null,
-    "fileType": "PDF",
-    "fileName": "CSS-moderno-CuseSoft.pdf",
-    "tutorialUrl": "https://www.youtube.com/watch?v=aqz-KE-bpKQ"
   }
 ]

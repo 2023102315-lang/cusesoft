@@ -7,7 +7,13 @@ dist/
 # Configuración y datos locales
 .env
 .env.local
+.env.*
+!.env.example
+!.env.*.example
 server/data/db.json
+server/data/db.json.*
+server/data/settings.json
+server/data/settings.json.*
 server/data/outbox/
 server/data/.session-secret
 
@@ -19,3 +25,12 @@ public/assets/covers/
 .DS_Store
 Thumbs.db
 *.log
+
+# Entregables, pruebas y credenciales privadas
+dist/
+output/
+.auth-*-check-*/
+*.pem
+*.key
+*.p12
+*.pfx

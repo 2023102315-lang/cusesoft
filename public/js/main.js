@@ -31,6 +31,12 @@ function applyConfig() {
   const config = state.config;
   if (!config) return;
 
+  if (config.storeName) {
+    document.querySelectorAll('.brand-text').forEach((el) => {
+      el.innerHTML = `${esc(config.storeName)}<span>Store</span>`;
+    });
+  }
+
   const support = $('#supportLink');
   if (support && config.supportEmail) {
     support.href = `mailto:${config.supportEmail}`;
@@ -76,6 +82,10 @@ function setupStaticUi() {
 
   subscribe((event) => {
     if (event === 'user') renderHeaderAccount();
+  });
+
+  document.addEventListener('cs:config:updated', () => {
+    applyConfig();
   });
 
   if ('IntersectionObserver' in window) {

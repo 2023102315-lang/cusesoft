@@ -10,9 +10,8 @@ export function safeEquals(a, b) {
   return crypto.timingSafeEqual(hashA, hashB);
 }
 
-export function attachUser(req, _res, next) {
-  req.user = currentUser(req);
-  next();
+export async function attachUser(req, _res, next) {
+  try { req.user = await currentUser(req); next(); } catch (error) { next(error); }
 }
 
 export function requireAuth(req, _res, next) {
