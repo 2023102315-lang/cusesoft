@@ -1,3 +1,4 @@
+import { uploadPrivateFile } from './storage-upload.js';
 export class ApiError extends Error {
   constructor(message, status, code, data = {}) {
     super(message);
@@ -34,6 +35,7 @@ async function request(path, { method = 'GET', body } = {}) {
 }
 
 export const api = {
+  uploadReceipt: (orderId, file) => uploadPrivateFile(file, '/orders/' + encodeURIComponent(orderId) + '/receipt/authorize', '/orders/' + encodeURIComponent(orderId) + '/receipt/complete', request),
   config: () => request('/config'),
   products: () => request('/products'),
   me: () => request('/auth/me'),

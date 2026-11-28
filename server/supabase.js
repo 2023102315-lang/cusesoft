@@ -239,6 +239,8 @@ function mapProduct(row) {
     badge: row.badge || null,
     fileType: row.file_type || 'PDF',
     fileName: row.file_name,
+    filePath: row.file_path || null,
+    fileSize: row.file_size == null ? null : Number(row.file_size),
     tutorialUrl: row.tutorial_url || '',
     active: row.is_active !== false,
   };
@@ -262,6 +264,8 @@ function productRow(product, includeCoverPath = productsHasCoverPathColumn) {
     badge: product.badge || null,
     file_type: product.fileType || 'PDF',
     file_name: product.fileName,
+    file_path: product.filePath || null,
+    file_size: product.fileSize ?? null,
     tutorial_url: product.tutorialUrl || '',
     is_active: product.active !== false,
   };

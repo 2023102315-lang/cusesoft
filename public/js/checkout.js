@@ -1,3 +1,4 @@
+import { tutorialMarkup } from './tutorial.js';
 import { api } from './api.js';
 import { openAuth } from './auth.js';
 import { cartItems, cartTotal, clearCart, formatMoney, state } from './state.js';
@@ -98,7 +99,7 @@ function summaryView() {
           <ol>
             <li>Generamos un QR de Yape con el monto exacto y un código de pedido.</li>
             <li>Escaneas el QR o yapeas al número indicado y guardas tu número de operación.</li>
-            <li>Ingresas el código de operación y desbloqueas tus descargas al instante.</li>
+            <li>Ingresas el código de operación y adjuntas tu comprobante. Habilitamos las descargas al aprobar el pago.</li>
           </ol>
         </div>
         <button class="btn btn-primary btn-block btn-lg" type="button" id="startPaymentBtn">
@@ -183,8 +184,11 @@ function confirmView() {
             <input class="input" id="operationCode" name="operationCode" type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="20" placeholder="Ej. 123456789" required>
             <p class="code-help">Puedes escribirlo con o sin espacios. Entre 6 y 20 letras o dígitos.</p>
           </div>
+          <label class="field" for="paymentReceipt">Comprobante de Yape (imagen o PDF, hasta 5 MB)</label>
+          <input class="input" id="paymentReceipt" type="file" accept="image/jpeg,image/png,image/webp,application/pdf">
+          <p class="form-note">El comprobante es privado. El administrador lo revisará antes de habilitar las descargas.</p>
           <div class="form-error" id="payError" role="alert" ${view.error ? '' : 'hidden'}>${esc(view.error)}</div>
-          <button class="btn btn-primary btn-block btn-lg" type="submit" id="confirmPayBtn">Confirmar pago y descargar</button>
+          <button class="btn btn-primary btn-block btn-lg" type="submit" id="confirmPayBtn">Enviar pago para revisión</button>
         </form>
         <button class="link-btn" type="button" data-back-pay style="align-self:center;">← Volver al QR</button>
       </div>
@@ -213,7 +217,7 @@ function successView() {
                   </div>
                   <div class="download-actions">
                     <a class="btn btn-primary" href="${esc(link.downloadUrl)}">${icons.download} Descargar</a>
-                    <a class="btn btn-ghost" href="${esc(link.tutorialUrl)}" target="_blank" rel="noopener">${icons.play} Video</a>
+                    ${tutorialMarkup(link.tutorialUrl, link.name)}
                   </div>
                 </div>`,
                 )
@@ -426,6 +430,13 @@ async function confirmPayment() {
   setBusy(button, true, 'Verificando pago...');
 
   try {
+    const receipt = $('#paymentReceipt')?.files?.[0];
+    if (receipt) {
+      if (receipt.size > 5 * 1024 * 1024) throw new Error('El comprobante supera 5 MB.');
+      await api.uploadReceipt(view.order.id, receipt);
+      view.order.hasReceipt = true;
+    }
+    if (!view.order.hasReceipt) throw new Error('Adjunta el comprobante de Yape para enviar el pago a revisión.');
     const result = await api.confirmOrder(view.order.id, code);
     view.order = result.order || view.order;
 

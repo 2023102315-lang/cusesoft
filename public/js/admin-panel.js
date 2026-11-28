@@ -1,3 +1,4 @@
+import { uploadPrivateFile } from './storage-upload.js';
 import { createAdminController } from './admin-core.js';
 import { api } from './api.js';
 import { state, subscribe } from './state.js';
@@ -25,6 +26,7 @@ async function adminFetch(path, { method = 'GET', body } = {}) {
 }
 
 async function adminUpload(path, file) {
+  if (path === '/api/admin/upload/file') return uploadPrivateFile(file, path + '/authorize', path + '/complete', adminFetch);
   const response = await fetch(path, {
     method: 'POST',
     credentials: 'same-origin',

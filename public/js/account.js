@@ -1,3 +1,4 @@
+import { tutorialMarkup } from './tutorial.js';
 import { api } from './api.js';
 import { openAuth } from './auth.js';
 import { openCheckoutWithOrder } from './checkout.js';
@@ -49,7 +50,7 @@ function orderCard(order) {
           .map(
             (link) => `
             <a class="btn btn-primary" href="${esc(link.downloadUrl)}">${icons.download} ${esc(link.name)}</a>
-            <a class="btn btn-ghost" href="${esc(link.tutorialUrl)}" target="_blank" rel="noopener">${icons.play} Video</a>`,
+            ${tutorialMarkup(link.tutorialUrl, link.name)}`,
           )
           .join('')}
       </div>`;

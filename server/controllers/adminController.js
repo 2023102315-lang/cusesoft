@@ -55,9 +55,9 @@ export function adminLogin(req, res, next) {
   return res.json({ token, user: config.adminUser });
 }
 
-export function getOverview(_req, res) {
+export async function getOverview(_req, res) {
   const db = getDb();
-  const orders = listAllOrders();
+  const orders = await listAllOrders();
   const products = listAdminProducts();
   const paidOrders = orders.filter((order) => order.status === 'paid');
   const verifyingOrders = orders.filter((order) => order.status === 'verifying');
@@ -91,16 +91,16 @@ export function getOverview(_req, res) {
   });
 }
 
-export function listOrders(_req, res) {
-  res.json({ orders: listAllOrders() });
+export async function listOrders(_req, res) {
+  res.json({ orders: await listAllOrders() });
 }
 
 export async function approve(req, res) {
   res.json(await approveOrder(req.params.id));
 }
 
-export function reject(req, res) {
-  res.json(rejectOrder(req.params.id));
+export async function reject(req, res) {
+  res.json(await rejectOrder(req.params.id));
 }
 
 export function listProductsAdmin(_req, res) {

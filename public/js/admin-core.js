@@ -199,7 +199,7 @@ export function createAdminController({
         ['Aprobación manual', system.requireManualApproval ? 'Activada (requiere aprobar)' : 'Automática'],
         ['Yape receptor', `${system.yape.name} · ${system.yape.phone}`],
         ['Google Sign-In', system.googleEnabled ? 'Configurado' : 'Desactivado'],
-        ['Archivos en server/files', `${stats.filesTotal} archivo(s)`],
+        ['Archivos heredados locales', `${stats.filesTotal} archivo(s)`],
       ];
       systemInfo.innerHTML = rows
         .map(
@@ -436,7 +436,8 @@ export function createAdminController({
               </span>
               ${order.paidAt ? `<span>Pagado: ${esc(formatDate(order.paidAt))}</span>` : ''}
             </div>
-            <div class="admin-order-actions">${actions}</div>
+            <div class="admin-order-actions">
+                  ${order.hasReceipt ? `<button class="btn btn-ghost btn-sm" type="button" data-receipt-order="${esc(order.id)}">Ver comprobante</button>` : ''}${actions}</div>
             ${linksPanel}
           </article>`;
       })
@@ -935,6 +936,8 @@ export function createAdminController({
     $('#prodPrice').value = product?.price ?? '';
     $('#prodCompareAt').value = product?.compareAt ?? '';
     $('#prodFileName').value = product?.fileName || '';
+    $('#prodFilePath').value = product?.filePath || '';
+    $('#prodFileSize').value = product?.fileSize || '';
     $('#prodFileType').value = product?.fileType || 'ZIP';
     $('#prodCover').value = cover;
     if ($('#prodCoverPath')) $('#prodCoverPath').value = coverPath;
@@ -948,9 +951,9 @@ export function createAdminController({
     if (status) {
       status.textContent = product
         ? product.fileExists
-          ? `Archivo listo en server/files (${formatBytes(product.fileSize) || 'disponible'}).`
-          : 'Aún no hay archivo en server/files para este producto.'
-        : 'Sube un archivo para guardarlo directamente en server/files.';
+          ? `Archivo listo para descargar (${formatBytes(product.fileSize) || 'disponible'}).`
+          : 'Aún no hay un archivo asociado a este producto.'
+        : 'Sube tu archivo a Supabase privado (máximo 50 MB).';
     }
     if ($('#prodFileUpload')) $('#prodFileUpload').value = '';
     if ($('#prodCoverUpload')) $('#prodCoverUpload').value = '';
@@ -1032,6 +1035,17 @@ export function createAdminController({
   }
 
   async function handleActionClick(event) {
+    const receiptButton = event.target.closest('[data-receipt-order]');
+    if (receiptButton) {
+      const tab = window.open('about:blank', '_blank');
+      if (tab) tab.opener = null;
+      try {
+        const result = await request('/api/admin/orders/' + encodeURIComponent(receiptButton.dataset.receiptOrder) + '/receipt?json=1');
+        if (tab) tab.location.href = result.url;
+        else notify('Permite las ventanas emergentes para ver el comprobante.', 'error');
+      } catch (error) { if (tab) tab.close(); throw error; }
+      return true;
+    }
     const copyBtn = event.target.closest('[data-copy]');
     if (copyBtn) {
       await copyText(copyBtn.dataset.copy, copyBtn.dataset.copyLabel || 'Copiado.');
@@ -1249,6 +1263,7 @@ export function createAdminController({
 
   function bindEvents(rootEl) {
     if (bound || !rootEl) return;
+    $('#prodFileName')?.addEventListener('input', () => { $('#prodFilePath').value = ''; $('#prodFileSize').value = ''; });
     bound = true;
 
     $$('#adminTabs .admin-tab').forEach((btn) => {
@@ -1333,6 +1348,8 @@ export function createAdminController({
       try {
         const res = await upload('/api/admin/upload/file', file);
         $('#prodFileName').value = res.fileName;
+        $('#prodFilePath').value = res.filePath || '';
+        $('#prodFileSize').value = res.fileSize || '';
         if (res.fileType) $('#prodFileType').value = res.fileType;
         state.files = res.files || state.files;
         const filesList = $('#availableFilesList');
@@ -1444,6 +1461,8 @@ export function createAdminController({
           price: $('#prodPrice').value,
           compareAt: $('#prodCompareAt').value,
           fileName: $('#prodFileName').value.trim(),
+          filePath: $('#prodFilePath').value || null,
+          fileSize: Number($('#prodFileSize').value) || null,
           fileType: $('#prodFileType').value.trim(),
           cover: coverUrl,
           coverPath,

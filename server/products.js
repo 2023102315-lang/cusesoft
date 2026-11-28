@@ -89,6 +89,7 @@ function slugify(value) {
 }
 
 function fileInfo(product) {
+  if (product.filePath) return { label: product.fileType || 'ZIP', exists: true, size: product.fileSize ?? null };
   const filePath = productFilePath(product);
   if (!filePath) return { label: product.fileType || 'PDF', exists: false, size: null };
   try {
@@ -243,6 +244,7 @@ function validateProductPayload(data, { isNew = false, existingPrice = null } = 
     }
   }
 
+  if (data?.filePath && !/^downloads\/[a-f0-9-]+\/[a-zA-Z0-9_.-]+$/.test(String(data.filePath))) throw new HttpError(400, 'Ruta del archivo privado inválida.');
   const cover = data?.cover !== undefined ? String(data.cover).trim() : undefined;
   if (cover) {
     const isRelativeAsset = cover.startsWith('/assets/');
@@ -271,6 +273,8 @@ function validateProductPayload(data, { isNew = false, existingPrice = null } = 
     coverPath: data?.coverPath !== undefined ? (String(data.coverPath || '').trim() || null) : undefined,
     accent: data?.accent !== undefined ? String(data.accent).trim() : undefined,
     badge: data?.badge !== undefined ? (String(data.badge).trim() || null) : undefined,
+    filePath: data?.filePath !== undefined ? String(data.filePath || '').trim() || null : undefined,
+    fileSize: data?.fileSize !== undefined ? Number(data.fileSize) || null : undefined,
     fileName: data?.fileName !== undefined ? path.basename(String(data.fileName).trim()) : undefined,
     fileType: data?.fileType !== undefined ? String(data.fileType).trim().toUpperCase() || 'PDF' : undefined,
     tutorialUrl,
@@ -305,6 +309,8 @@ export async function createProduct(data) {
     badge: clean.badge ?? null,
     fileName: clean.fileName || `${id}.zip`,
     fileType: clean.fileType || 'ZIP',
+    filePath: clean.filePath || null,
+    fileSize: clean.fileSize || null,
     tutorialUrl: clean.tutorialUrl || '',
     active: clean.active !== undefined ? clean.active : true,
     includes: clean.includes || [],
@@ -344,6 +350,8 @@ export async function updateProduct(id, patch) {
   if (clean.accent && /^#[0-9a-fA-F]{6}$/.test(clean.accent)) remotePatch.accent = clean.accent;
   if (clean.badge !== undefined) remotePatch.badge = clean.badge;
   if (clean.fileName) remotePatch.file_name = clean.fileName;
+  if (clean.filePath !== undefined) remotePatch.file_path = clean.filePath;
+  if (clean.fileSize !== undefined) remotePatch.file_size = clean.fileSize;
   if (clean.fileType !== undefined) remotePatch.file_type = clean.fileType;
   if (clean.tutorialUrl !== undefined) remotePatch.tutorial_url = clean.tutorialUrl;
   if (clean.active !== undefined) remotePatch.is_active = clean.active;

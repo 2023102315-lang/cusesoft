@@ -5,7 +5,7 @@ Tienda de productos digitales con catálogo, cuentas por correo o Google, carrit
 - **Frontend:** HTML, CSS y JavaScript sin frameworks; tienda y panel administrativo responsive, con tema claro y oscuro.
 - **Backend:** Node.js 22 o superior, Express 5 y Nodemailer 10.
 - **Supabase:** usuarios, roles y catálogo mediante API REST con fetch nativo, sin SDK. Portadas en Supabase Storage.
-- **Persistencia local:** pedidos en server/data/db.json, descargables en server/files/. Los usuarios y la configuración de tienda se guardan en Supabase; los OTP y la caché de usuarios viven en memoria.
+- **Persistencia:** pedidos, usuarios, catálogo y configuración en Supabase. Los archivos nuevos se guardan en Storage privado; server/files/ conserva únicamente archivos heredados. Los usuarios y la configuración de tienda se guardan en Supabase; los OTP y la caché de usuarios viven en memoria.
 - **Moneda:** soles peruanos (PEN).
 
 ## Instalación
@@ -153,7 +153,7 @@ En producción configura HTTPS, secretos propios y SMTP; aplica los scripts SQL 
 
 ## Limitaciones actuales
 
-Los usuarios, el catálogo y la configuración de tienda están en Supabase; los pedidos siguen siendo locales. La caché y los OTP usan memoria del proceso; el despliegue actual está pensado para una instancia. Los archivos de demostración no sustituyen al contenido real y la confirmación de Yape requiere revisión manual para verificar el cobro.
+Los usuarios, pedidos, catálogo y configuración están en Supabase. La caché y los OTP usan memoria del proceso; el despliegue actual está pensado para una instancia. Los archivos de demostración no sustituyen al contenido real y la confirmación de Yape requiere revisión manual para verificar el cobro.
 
 ## Docker, distribución portable y SEO
 
@@ -172,3 +172,17 @@ El almacenamiento local de pedidos, ajustes y archivos no es persistente entre i
 ### Productos destacados
 
 La selección de la portada se guarda en public.store_settings.featured_ids. Puedes elegir entre cero y seis productos: se muestran todos los seleccionados que estén activos, con espacio adaptable para una o varias tarjetas. Al desmarcar todos se oculta el bloque sin recuperar productos por defecto. Guarda la configuración desde el panel. Los cambios se comparten entre instancias de Vercel.
+
+## Entrega privada, comprobantes y videos
+
+Ejecuta supabase/migrations/20261128_private_delivery.sql después de las migraciones anteriores. Crea los buckets privados product-files (50 MB por archivo) y payment-receipts (5 MB), y añade metadatos de entrega y comprobantes. No les agregues políticas públicas.
+
+El panel sube los archivos directamente a Storage con autorización temporal emitida por el backend administrador; Vercel no recibe los bytes. Los ZIP se verifican por firma básica de archivo; esto no es un análisis antivirus ni una validación del contenido del software. Guarda el producto después de subir para asociar el archivo. Los archivos subidos sin guardar el producto quedan privados y pueden retirarse desde Storage si ya no se necesitan.
+
+El comprador adjunta una imagen o PDF del comprobante y el código de operación. El pedido pasa a verificación; el administrador usa Ver comprobante y aprueba o rechaza. Subir una captura no verifica el pago bancario automáticamente. Las descargas solo se emiten para productos incluidos en pedidos pagados, mediante enlaces temporales de Storage. Los archivos no se sirven como públicos.
+
+Los pedidos y sus líneas se conservan juntos en orders.items_snapshot, evitando escrituras parciales al crear la compra. Los registros heredados de order_items continúan siendo legibles. Las actualizaciones de estado comprueban el estado anterior en la base de datos. Los pedidos locales heredados se migran al arrancar.
+
+Los enlaces HTTPS de YouTube y Vimeo se reproducen dentro de Mis compras y del pago confirmado. También se admiten MP4/WebM HTTPS con reproductor nativo. Si el proveedor impide incrustar su video, debe corregirse en el proveedor. No alojes MP4 privados en el bucket público de portadas. Los videos externos no incorporan DRM.
+
+Pruebas: node --test tests/private-delivery.test.mjs. La prueba usa datos simulados y HTTP local; no envía correos ni modifica pagos reales.

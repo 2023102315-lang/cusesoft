@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { readOrders, readOrder, storeOrder } from '../delivery.js';
 import path from 'node:path';
 import { config, dataDir } from '../config.js';
 import { HttpError } from '../util.js';
@@ -38,6 +39,7 @@ export function cacheUser(user) {
 }
 
 export async function initializeUsers() {
+  const legacyUserCount = db.users.length;
   // Migrate existing local accounts before removing their disk copies.
   for (const local of db.users) {
     let remote = await findRemoteUser('email', local.email);
@@ -50,18 +52,24 @@ export async function initializeUsers() {
   }
   const remoteUsers = await listRemoteUsers();
   db.users = remoteUsers;
-  saveDb();
+  if (legacyUserCount && process.env.VERCEL !== '1') fs.writeFileSync(dbFile, JSON.stringify({ orders: db.orders }));
 }
 
 export async function refreshUsers() {
   db.users = await listRemoteUsers();
 }
 
+export async function initializeOrders() {
+  const legacy = [...db.orders];
+  for (const order of legacy) {
+    if (!await readOrder(order.id)) await storeOrder(order);
+  }
+  db.orders = await readOrders();
+  if (legacy.length && process.env.VERCEL !== '1') fs.writeFileSync(dbFile, JSON.stringify({ orders: [] }));
+}
+
 export function saveDb() {
-  const tmp = `${dbFile}.${process.pid}.tmp`;
-  // User records live in Supabase. OTPs and the user cache exist only in memory.
-  fs.writeFileSync(tmp, JSON.stringify({ orders: db.orders }, null, 2));
-  fs.renameSync(tmp, dbFile);
+  // User/OTP caches are memory-only; order writes go through storeOrder.
 }
 
 export function mutate(fn) {

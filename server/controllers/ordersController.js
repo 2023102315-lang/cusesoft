@@ -24,14 +24,15 @@ export async function confirm(req, res) {
   res.json(result);
 }
 
-export function download(req, res, next) {
+export async function download(req, res, next) {
   let file;
   try {
-    file = resolveDownload(req.params.token);
+    file = await resolveDownload(req.params.token);
   } catch (error) {
     return next(error);
   }
   res.setHeader('Cache-Control', 'no-store');
+  if (file.url) return res.redirect(303, file.url);
   return res.download(file.filePath, file.product.fileName, (error) => {
     if (error && !res.headersSent) next(error);
   });

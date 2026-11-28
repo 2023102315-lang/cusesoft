@@ -1,4 +1,5 @@
 import express from 'express';
+import createDeliveryRoutes from './routes/delivery.js';
 import { fileURLToPath } from 'node:url';
 import { getRobots, getSitemap, renderProductPage } from './controllers/productsController.js';
 import crypto from 'node:crypto';
@@ -18,7 +19,7 @@ import {
   verifyOtp,
 } from './auth.js';
 import { config, filesDir, publicDir } from './config.js';
-import { getDb, initializeUsers, isAdminUser, publicUser, refreshUsers, setUserRole } from './models/db.js';
+import { getDb, initializeOrders, initializeUsers, isAdminUser, publicUser, refreshUsers, setUserRole } from './models/db.js';
 import { listOutbox, readOutbox } from './mailer.js';
 import {
   approveOrder,
@@ -81,8 +82,9 @@ app.use((req, res, next) => {
       `img-src 'self' data: blob:${supabaseOrigin ? ` ${supabaseOrigin}` : ''} https:`,
       "style-src 'self' 'unsafe-inline' https://accounts.google.com",
       "script-src 'self' https://accounts.google.com https://www.gstatic.com",
-      "frame-src https://accounts.google.com",
-      "connect-src 'self' https://accounts.google.com",
+      "frame-src https://accounts.google.com https://www.youtube-nocookie.com https://player.vimeo.com",
+      "media-src 'self' https:",
+      `connect-src 'self' https://accounts.google.com${supabaseOrigin ? ` ${supabaseOrigin}` : ''}`,
       "font-src 'self' data:",
       "object-src 'none'",
       "base-uri 'self'",
@@ -163,6 +165,8 @@ function requireAdmin(req, _res, next) {
 
   return next(new HttpError(401, 'Credenciales o token de administración inválidos.', 'ADMIN_UNAUTHORIZED'));
 }
+
+app.use(createDeliveryRoutes({ requireAdmin, requireAuth }));
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, time: new Date().toISOString() });
@@ -340,9 +344,9 @@ function sanitizeUploadFileName(rawHeader, allowedExts, fallbackPrefix) {
   return `${stem || `${fallbackPrefix}-${Date.now()}`}${ext}`;
 }
 
-app.get('/api/admin/overview', requireAdmin, (_req, res) => {
+app.get('/api/admin/overview', requireAdmin, async (_req, res) => {
   const db = getDb();
-  const orders = listAllOrders();
+  const orders = await listAllOrders();
   const products = listAdminProducts();
   const paidOrders = orders.filter((order) => order.status === 'paid');
   const verifyingOrders = orders.filter((order) => order.status === 'verifying');
@@ -399,7 +403,7 @@ app.get('/api/admin/overview', requireAdmin, (_req, res) => {
   if (productsMissingFile > 0) {
     alerts.push({
       level: 'warning',
-      message: `Hay ${productsMissingFile} ${productsMissingFile === 1 ? 'producto activo sin archivo' : 'productos activos sin archivo'} en server/files.`,
+      message: `Hay ${productsMissingFile} ${productsMissingFile === 1 ? 'producto activo sin archivo' : 'productos activos sin archivo'} asociados.`,
       tab: 'products',
     });
   }
@@ -448,12 +452,12 @@ app.get('/api/admin/overview', requireAdmin, (_req, res) => {
   });
 });
 
-app.get('/api/admin/orders', requireAdmin, (_req, res) => {
-  res.json({ orders: listAllOrders() });
+app.get('/api/admin/orders', requireAdmin, async (_req, res) => {
+  res.json({ orders: await listAllOrders() });
 });
 
-app.get('/api/admin/orders/export', requireAdmin, (_req, res) => {
-  const orders = listAllOrders();
+app.get('/api/admin/orders/export', requireAdmin, async (_req, res) => {
+  const orders = await listAllOrders();
   const header = ['Codigo', 'Estado', 'Fecha', 'Pagado', 'Cliente', 'Correo', 'Productos', 'Total_PEN', 'Operacion_Yape'];
   const lines = [header.map(csvCell).join(',')];
 
@@ -486,8 +490,8 @@ app.post('/api/admin/orders/:id/approve', requireAdmin, async (req, res) => {
   res.json(await approveOrder(req.params.id, { operationCode: req.body?.operationCode }));
 });
 
-app.post('/api/admin/orders/:id/reject', requireAdmin, (req, res) => {
-  res.json(rejectOrder(req.params.id));
+app.post('/api/admin/orders/:id/reject', requireAdmin, async (req, res) => {
+  res.json(await rejectOrder(req.params.id));
 });
 
 app.post('/api/admin/orders/:id/resend-email', requireAdmin, async (req, res) => {
@@ -522,51 +526,6 @@ app.patch('/api/admin/products/:id', requireAdmin, async (req, res) => {
 app.delete('/api/admin/products/:id', requireAdmin, async (req, res) => {
   res.json(await deleteProduct(req.params.id));
 });
-
-app.post(
-  '/api/admin/upload/file',
-  requireAdmin,
-  express.raw({ type: '*/*', limit: '25mb' }),
-  (req, res) => {
-    if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
-      throw new HttpError(400, 'El archivo está vacío.', 'EMPTY_FILE');
-    }
-    const allowed = [
-      '.pdf',
-      '.zip',
-      '.rar',
-      '.7z',
-      '.epub',
-      '.mp3',
-      '.wav',
-      '.mp4',
-      '.fig',
-      '.svg',
-      '.png',
-      '.jpg',
-      '.jpeg',
-      '.webp',
-      '.txt',
-      '.csv',
-      '.xlsx',
-      '.docx',
-      '.pptx',
-    ];
-    const safeName = sanitizeUploadFileName(req.get('x-file-name'), allowed, 'archivo');
-    const dest = path.resolve(filesDir, safeName);
-    if (!dest.startsWith(path.resolve(filesDir) + path.sep)) {
-      throw new HttpError(400, 'Nombre de archivo inválido.', 'INVALID_FILE_NAME');
-    }
-    fs.mkdirSync(filesDir, { recursive: true });
-    fs.writeFileSync(dest, req.body);
-    res.status(201).json({
-      fileName: safeName,
-      fileType: path.extname(safeName).slice(1).toUpperCase(),
-      size: req.body.length,
-      files: listAvailableFiles(),
-    });
-  },
-);
 
 function detectValidCoverImage(buffer) {
   if (!Buffer.isBuffer(buffer) || buffer.length < 12) return null;
@@ -754,14 +713,15 @@ app.get('/admin', (_req, res) => {
   res.sendFile(path.join(publicDir, 'admin.html'));
 });
 
-app.get('/api/download/:token', (req, res, next) => {
+app.get('/api/download/:token', async (req, res, next) => {
   let file;
   try {
-    file = resolveDownload(req.params.token);
+    file = await resolveDownload(req.params.token);
   } catch (error) {
     return next(error);
   }
   res.setHeader('Cache-Control', 'no-store');
+  if (file.url) return res.redirect(303, file.url);
   return res.download(file.filePath, file.product.fileName, (error) => {
     if (error && !res.headersSent) next(error);
   });
@@ -855,6 +815,7 @@ app.use((error, _req, res, _next) => {
 
 await refreshSettings();
 await initializeUsers();
+await initializeOrders();
 await initializeProducts();
 
 const server = app.listen(config.port, config.host, () => {

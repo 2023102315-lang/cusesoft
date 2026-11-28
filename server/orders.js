@@ -2,11 +2,16 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import QRCode from 'qrcode';
 import { config } from './config.js';
-import { getDb, saveDb } from './models/db.js';
+import { getDb } from './models/db.js';
 import { purchaseEmail } from './emails.js';
 import { sendMail } from './mailer.js';
-import { getProduct, incrementProductSales, productFilePath } from './products.js';
+import { getProduct, incrementProductSales, productFilePath, refreshProducts } from './products.js';
 import { HttpError, money, orderCode, signPayload, verifyPayload } from './util.js';
+
+import { readOrder, readOrders, storeOrder, signedDownload } from './delivery.js';
+import { findRemoteUser } from './supabase.js';
+
+export async function refreshOrderCache() { getDb().orders = await readOrders(); }
 
 function buildQrPayload(total, code) {
   return [
@@ -43,6 +48,7 @@ function publicOrder(order, { withQr = false } = {}) {
     expiresAt: order.expiresAt,
     paidAt: order.paidAt,
     operationCode: order.operationCode,
+    hasReceipt: Boolean(order.receiptPath),
     ...(withQr && order.status === 'pending' ? { qrPayload: order.qrPayload } : {}),
   };
 }
@@ -88,10 +94,12 @@ function uniqueOrderCode() {
 }
 
 export async function createOrder(user, productIds) {
+  await refreshOrderCache();
   if (!Array.isArray(productIds) || productIds.length === 0) {
     throw new HttpError(400, 'Tu carrito está vacío.', 'EMPTY_CART');
   }
 
+  await refreshProducts();
   const unique = [...new Set(productIds.map((id) => String(id)))].slice(0, 10);
   const items = unique.map((id) => {
     const product = getProduct(id);
@@ -120,8 +128,8 @@ export async function createOrder(user, productIds) {
   };
 
   const db = getDb();
+  await storeOrder(order);
   db.orders.push(order);
-  saveDb();
 
   const qr = await qrFor(order);
   return {
@@ -136,9 +144,10 @@ export async function createOrder(user, productIds) {
 }
 
 async function deliverPaidOrder(user, order) {
+  const previousStatus = order.status;
   order.status = 'paid';
   order.paidAt = new Date().toISOString();
-  saveDb();
+  await storeOrder(order, previousStatus);
   try {
     await incrementProductSales(order.items.map((item) => item.productId));
   } catch (error) {
@@ -167,6 +176,7 @@ async function deliverPaidOrder(user, order) {
 }
 
 export async function confirmOrder(user, orderId, rawOperationCode) {
+  await refreshOrderCache();
   const db = getDb();
   const order = db.orders.find((candidate) => candidate.id === orderId && candidate.userId === user.id);
   if (!order) {
@@ -190,10 +200,11 @@ export async function confirmOrder(user, orderId, rawOperationCode) {
     };
   }
   if (markExpired(order)) {
-    saveDb();
+    await storeOrder(order, 'pending');
     throw new HttpError(409, 'El tiempo para pagar este pedido expiró. Genera uno nuevo.', 'ORDER_EXPIRED');
   }
 
+  if (!order.receiptPath) throw new HttpError(400, 'Adjunta el comprobante de pago antes de continuar.', 'RECEIPT_REQUIRED');
   const operationCode = String(rawOperationCode || '')
     .trim()
     .replace(/[\s-]/g, '')
@@ -223,9 +234,9 @@ export async function confirmOrder(user, orderId, rawOperationCode) {
 
   order.operationCode = operationCode;
 
-  if (config.requireManualApproval) {
+  if (config.requireManualApproval || order.receiptPath) {
     order.status = 'verifying';
-    saveDb();
+    await storeOrder(order, 'pending');
     return { order: publicOrder(order), links: [], pendingApproval: true, emailSent: null };
   }
 
@@ -233,6 +244,7 @@ export async function confirmOrder(user, orderId, rawOperationCode) {
 }
 
 export async function listMyOrders(userId) {
+  getDb().orders = await readOrders(userId);
   const db = getDb();
   let changed = false;
   const orders = db.orders
@@ -245,7 +257,7 @@ export async function listMyOrders(userId) {
         links: order.status === 'paid' ? buildLinks(order) : [],
       };
     });
-  if (changed) saveDb();
+
   return orders;
 }
 
@@ -256,7 +268,8 @@ function orderOwner(db, order) {
     : null;
 }
 
-export function listAllOrders() {
+export async function listAllOrders() {
+  await refreshOrderCache();
   const db = getDb();
   let changed = false;
   const orders = [...db.orders]
@@ -269,11 +282,12 @@ export function listAllOrders() {
         links: order.status === 'paid' ? buildLinks(order) : [],
       };
     });
-  if (changed) saveDb();
+
   return orders;
 }
 
 export async function approveOrder(orderId, { operationCode: rawOperationCode } = {}) {
+  await refreshOrderCache();
   const db = getDb();
   const order = db.orders.find((candidate) => candidate.id === orderId);
   if (!order) throw new HttpError(404, 'No encontramos este pedido.', 'ORDER_NOT_FOUND');
@@ -324,11 +338,11 @@ export async function approveOrder(orderId, { operationCode: rawOperationCode } 
       }
       order.operationCode = cleanedOp;
     } else if (!order.operationCode) {
-      order.operationCode = 'MANUAL';
+      order.operationCode = 'MANUAL-' + order.id.slice(0, 12);
     }
   }
 
-  const user = db.users.find((candidate) => candidate.id === order.userId);
+  const user = await findRemoteUser('id', order.userId);
   if (!user) throw new HttpError(404, 'No encontramos al comprador de este pedido.', 'ORDER_USER_MISSING');
 
   const result = await deliverPaidOrder(user, order);
@@ -336,13 +350,14 @@ export async function approveOrder(orderId, { operationCode: rawOperationCode } 
 }
 
 export async function resendOrderEmail(orderId) {
+  await refreshOrderCache();
   const db = getDb();
   const order = db.orders.find((candidate) => candidate.id === orderId);
   if (!order) throw new HttpError(404, 'No encontramos este pedido.', 'ORDER_NOT_FOUND');
   if (order.status !== 'paid') {
     throw new HttpError(409, 'Solo se puede reenviar el correo de pedidos pagados.', 'ORDER_NOT_PAID');
   }
-  const user = db.users.find((candidate) => candidate.id === order.userId);
+  const user = await findRemoteUser('id', order.userId);
   if (!user) throw new HttpError(404, 'No encontramos al comprador de este pedido.', 'ORDER_USER_MISSING');
 
   const links = buildLinks(order);
@@ -355,23 +370,26 @@ export async function resendOrderEmail(orderId) {
   return { ok: true, emailSent: true, order: publicOrder(order), links };
 }
 
-export function rejectOrder(orderId) {
+export async function rejectOrder(orderId) {
+  await refreshOrderCache();
   const db = getDb();
   const order = db.orders.find((candidate) => candidate.id === orderId);
   if (!order) throw new HttpError(404, 'No encontramos este pedido.', 'ORDER_NOT_FOUND');
   if (order.status === 'paid') {
     throw new HttpError(409, 'No puedes rechazar un pedido ya pagado.', 'ORDER_ALREADY_PAID');
   }
+  const previousStatus = order.status;
   order.status = 'expired';
-  saveDb();
+  await storeOrder(order, previousStatus);
   return { order: publicOrder(order), user: orderOwner(db, order) };
 }
 
 export async function getOrderForUser(userId, orderId) {
+  await refreshOrderCache();
   const db = getDb();
   const order = db.orders.find((candidate) => candidate.id === orderId && candidate.userId === userId);
   if (!order) throw new HttpError(404, 'No encontramos este pedido.', 'ORDER_NOT_FOUND');
-  if (markExpired(order)) saveDb();
+  if (markExpired(order)) await storeOrder(order, 'pending');
 
   const result = {
     order: publicOrder(order),
@@ -388,19 +406,22 @@ export async function getOrderForUser(userId, orderId) {
   return result;
 }
 
-export function resolveDownload(token) {
+export async function resolveDownload(token) {
   const payload = verifyPayload(token, config.sessionSecret);
   if (!payload || !payload.o || !payload.p) {
     throw new HttpError(403, 'Este enlace de descarga no es válido o venció.', 'DOWNLOAD_INVALID');
   }
-  const order = getDb().orders.find((candidate) => candidate.id === payload.o);
+  const order = await readOrder(payload.o);
   if (!order || order.status !== 'paid') {
     throw new HttpError(403, 'La compra todavía no está confirmada.', 'DOWNLOAD_NOT_PAID');
   }
+  if (!order.items.some(item => item.productId === payload.p)) throw new HttpError(403, 'El producto no pertenece al pedido.');
+  await refreshProducts();
   const product = getProduct(payload.p);
   if (!product) {
     throw new HttpError(404, 'El producto ya no está disponible.', 'DOWNLOAD_PRODUCT_MISSING');
   }
+  if (product.filePath) return { order, product, url: await signedDownload('product-files', product.filePath, product.fileName) };
   const filePath = productFilePath(product);
   if (!filePath || !fs.existsSync(filePath)) {
     throw new HttpError(404, 'El archivo no está disponible. Contacta a soporte.', 'DOWNLOAD_FILE_MISSING');

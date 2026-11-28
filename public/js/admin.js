@@ -1,3 +1,4 @@
+import { uploadPrivateFile } from './storage-upload.js';
 import { createAdminController } from './admin-core.js';
 import { initTheme } from './theme.js';
 
@@ -47,6 +48,7 @@ async function adminRequest(path, { method = 'GET', body } = {}) {
 }
 
 async function adminUpload(path, file) {
+  if (path === '/api/admin/upload/file') return uploadPrivateFile(file, path + '/authorize', path + '/complete', adminRequest);
   const headers = {
     'Content-Type': file.type || 'application/octet-stream',
     'X-File-Name': encodeURIComponent(file.name),
