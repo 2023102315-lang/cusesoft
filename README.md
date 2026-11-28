@@ -162,3 +162,9 @@ El repositorio incluye Dockerfile, docker-compose.yml y los lanzadores iniciar.b
 El comando npm.cmd run pack:portable genera la distribución en dist/, excluida de Git. Configura un .env propio al instalarla. Los scripts SQL de supabase/ deben estar disponibles para preparar el proyecto remoto.
 
 Las rutas /producto/:id, /sitemap.xml y /robots.txt conservan las páginas de producto renderizadas con EJS y los metadatos SEO, usando el catálogo de Supabase.
+
+### Sesiones en Vercel
+
+Configura SESSION_SECRET como una variable privada de al menos 32 caracteres, igual para todas las instancias del mismo entorno. El servidor rechaza arrancar en producción si falta. Tras cambiarla, haz un nuevo deployment y vuelve a iniciar sesión: las cookies anteriores dejan de ser válidas. No guardes el valor en Git.
+
+El almacenamiento local de pedidos, ajustes y archivos no es persistente entre instancias de Vercel; para operar la tienda en ese entorno hace falta migrar también esos datos a almacenamiento persistente.

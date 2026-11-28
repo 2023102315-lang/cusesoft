@@ -1096,6 +1096,7 @@ ol {
 
 .product-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -1107,6 +1108,19 @@ ol {
   display: flex;
   align-items: baseline;
   gap: 7px;
+  flex-wrap: wrap;
+}
+
+.product-foot .price strong,
+.product-foot .price s {
+  white-space: nowrap;
+}
+
+.product-card-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .price strong {

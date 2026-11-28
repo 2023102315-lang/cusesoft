@@ -76,7 +76,7 @@ function productCard(product) {
             <strong>${formatMoney(product.price)}</strong>
             ${product.compareAt ? `<s>${formatMoney(product.compareAt)}</s>` : ''}
           </div>
-          <div style="display:flex;gap:6px;align-items:center;">
+          <div class="product-card-actions">
             <a class="btn btn-ghost btn-sm" href="/producto/${esc(product.id)}" aria-label="Ver ficha de ${esc(product.name)}">Ficha</a>
             <button class="add-btn" type="button" data-add="${esc(product.id)}" aria-label="Agregar ${esc(product.name)} al carrito">
               ${icons.plus} Agregar
@@ -190,6 +190,14 @@ function syncHeroFeatured() {
 }
 
 export async function initCatalog() {
+  for (const root of [$('#productGrid'), $('#productModalBody')]) {
+    root?.addEventListener('error', (event) => {
+      const image = event.target;
+      if (!(image instanceof HTMLImageElement) || image.dataset.fallback) return;
+      image.dataset.fallback = 'true';
+      image.src = '/assets/product-placeholder.svg';
+    }, true);
+  }
   skeletonGrid();
 
   $('#searchInput')?.addEventListener('input', (event) => {

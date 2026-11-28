@@ -15,8 +15,12 @@ for (const dir of [dataDir, filesDir, outboxDir]) {
 }
 
 function readOrCreateSecret() {
-  if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16) {
+  const requiredLength = process.env.VERCEL === '1' || process.env.NODE_ENV === 'production' ? 32 : 16;
+  if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= requiredLength) {
     return process.env.SESSION_SECRET;
+  }
+  if (process.env.VERCEL === '1' || process.env.NODE_ENV === 'production') {
+    throw new Error('Configura SESSION_SECRET con al menos 32 caracteres en las variables del despliegue. Debe ser estable entre instancias.');
   }
   const secretFile = path.join(dataDir, '.session-secret');
   try {

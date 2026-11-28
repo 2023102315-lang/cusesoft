@@ -346,6 +346,7 @@ export function createAdminController({
 
     if (!visible.length) {
       list.innerHTML = '';
+      empty.textContent = 'No hay usuarios que coincidan con la búsqueda.';
       empty.hidden = false;
       return;
     }
@@ -992,28 +993,41 @@ export function createAdminController({
   }
 
   async function loadAll() {
-    const [overview, ordersData, productsData, usersData, settingsData] = await Promise.all([
-      request('/api/admin/overview'),
-      request('/api/admin/orders'),
-      request('/api/admin/products'),
-      request('/api/admin/users'),
-      request('/api/admin/settings'),
-    ]);
+    state.loaded = false;
+    try {
+      const [overview, ordersData, productsData, usersData, settingsData] = await Promise.all([
+        request('/api/admin/overview'),
+        request('/api/admin/orders'),
+        request('/api/admin/products'),
+        request('/api/admin/users'),
+        request('/api/admin/settings'),
+      ]);
 
-    state.overview = overview;
-    state.orders = ordersData.orders || [];
-    state.products = productsData.products || [];
-    state.files = productsData.files || [];
-    state.covers = productsData.covers || [];
-    state.users = usersData.users || [];
-    state.settings = settingsData.settings || null;
-    state.loaded = true;
+      state.overview = overview;
+      state.orders = ordersData.orders || [];
+      state.products = productsData.products || [];
+      state.files = productsData.files || [];
+      state.covers = productsData.covers || [];
+      state.users = usersData.users || [];
+      state.settings = settingsData.settings || null;
 
-    renderOverview();
-    renderOrders();
-    renderProducts();
-    renderUsers();
-    renderSettings();
+      renderOverview();
+      renderOrders();
+      renderProducts();
+      renderUsers();
+      renderSettings();
+      state.loaded = true;
+    } catch (error) {
+      const empty = $('#usersEmpty');
+      if (empty) {
+        empty.hidden = false;
+        empty.textContent = error.status === 401
+          ? 'Tu sesión expiró o no pudo validarse. Cierra sesión y vuelve a iniciar con Google.'
+          : 'No se pudo cargar el panel. Pulsa Actualizar para volver a intentarlo.';
+      }
+      if (error.status === 401) onAuthError?.(error);
+      throw error;
+    }
   }
 
   async function handleActionClick(event) {
