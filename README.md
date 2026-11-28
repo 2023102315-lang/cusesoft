@@ -5,7 +5,7 @@ Tienda de productos digitales con catálogo, cuentas por correo o Google, carrit
 - **Frontend:** HTML, CSS y JavaScript sin frameworks; tienda y panel administrativo responsive, con tema claro y oscuro.
 - **Backend:** Node.js 22 o superior, Express 5 y Nodemailer 10.
 - **Supabase:** usuarios, roles y catálogo mediante API REST con fetch nativo, sin SDK. Portadas en Supabase Storage.
-- **Persistencia local:** pedidos en server/data/db.json, configuración de tienda en server/data/settings.json y descargables en server/files/. Los usuarios no se guardan en disco; los OTP y la caché de usuarios viven en memoria.
+- **Persistencia local:** pedidos en server/data/db.json, descargables en server/files/. Los usuarios y la configuración de tienda se guardan en Supabase; los OTP y la caché de usuarios viven en memoria.
 - **Moneda:** soles peruanos (PEN).
 
 ## Instalación
@@ -153,7 +153,7 @@ En producción configura HTTPS, secretos propios y SMTP; aplica los scripts SQL 
 
 ## Limitaciones actuales
 
-Los usuarios y el catálogo están en Supabase, pero los pedidos y ajustes de tienda siguen siendo locales. La caché y los OTP usan memoria del proceso; el despliegue actual está pensado para una instancia. Los archivos de demostración no sustituyen al contenido real y la confirmación de Yape requiere revisión manual para verificar el cobro.
+Los usuarios, el catálogo y la configuración de tienda están en Supabase; los pedidos siguen siendo locales. La caché y los OTP usan memoria del proceso; el despliegue actual está pensado para una instancia. Los archivos de demostración no sustituyen al contenido real y la confirmación de Yape requiere revisión manual para verificar el cobro.
 
 ## Docker, distribución portable y SEO
 
@@ -168,3 +168,7 @@ Las rutas /producto/:id, /sitemap.xml y /robots.txt conservan las páginas de pr
 Configura SESSION_SECRET como una variable privada de al menos 32 caracteres, igual para todas las instancias del mismo entorno. El servidor rechaza arrancar en producción si falta. Tras cambiarla, haz un nuevo deployment y vuelve a iniciar sesión: las cookies anteriores dejan de ser válidas. No guardes el valor en Git.
 
 El almacenamiento local de pedidos, ajustes y archivos no es persistente entre instancias de Vercel; para operar la tienda en ese entorno hace falta migrar también esos datos a almacenamiento persistente.
+
+### Productos destacados
+
+La selección de la portada se guarda en public.store_settings.featured_ids. Puedes elegir entre cero y seis productos: se muestran todos los seleccionados que estén activos, con espacio adaptable para una o varias tarjetas. Al desmarcar todos se oculta el bloque sin recuperar productos por defecto. Guarda la configuración desde el panel. Los cambios se comparten entre instancias de Vercel.

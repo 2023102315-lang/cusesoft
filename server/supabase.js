@@ -472,3 +472,26 @@ export async function deleteCoverFromStorage(objectPath) {
     return false;
   }
 }
+
+async function settingsRequest(method = 'GET', body) {
+  try {
+    const url = new URL(config.supabase.url + '/rest/v1/store_settings');
+    url.search = new URLSearchParams(method === 'GET' ? { select: '*', id: 'eq.1' } : { on_conflict: 'id' }).toString();
+    const response = await fetch(url, { method, headers: supabaseHeaders(body ? { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=representation' } : {}), body: body ? JSON.stringify(body) : undefined, redirect: 'error', signal: AbortSignal.timeout(10000) });
+    if (!response.ok) throw new Error('Settings HTTP ' + response.status);
+    const rows = await response.json();
+    if (!Array.isArray(rows)) throw new Error('Invalid settings response');
+    return rows[0] || null;
+  } catch { throw new HttpError(503, 'No se pudo leer o guardar la configuración en Supabase. Intenta de nuevo.'); }
+}
+
+export async function readStoreSettings() {
+  const row = await settingsRequest();
+  if (!row) return null;
+  return { storeName: row.store_name, supportEmail: row.support_email, requireManualApproval: row.require_manual_approval, yapeName: row.yape_name, yapePhone: row.yape_phone, yapeQrImage: row.yape_qr_image || '', featuredIds: Array.isArray(row.featured_ids) ? row.featured_ids : [] };
+}
+
+export async function writeStoreSettings(settings) {
+  const saved = await settingsRequest('POST', { id: 1, store_name: settings.storeName, support_email: settings.supportEmail, require_manual_approval: settings.requireManualApproval, yape_name: settings.yapeName, yape_phone: settings.yapePhone, yape_qr_image: settings.yapeQrImage, featured_ids: settings.featuredIds });
+  if (!saved || saved.id !== 1) throw new HttpError(503, 'Supabase no confirmó la configuración.');
+}

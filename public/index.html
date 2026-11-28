@@ -73,25 +73,11 @@
           </ul>
         </div>
 
-        <div class="hero-art" aria-hidden="true">
+        <div class="hero-art" id="heroArt" hidden>
           <span class="orb orb-a"></span>
           <span class="orb orb-b"></span>
 
-          <div class="float-card float-a">
-            <img src="/assets/covers/freelance-os.svg" alt="">
-            <div class="float-meta">
-              <span>Freelance OS</span>
-              <strong>S/ 49.90</strong>
-            </div>
-          </div>
-
-          <div class="float-card float-b">
-            <img src="/assets/covers/react-desde-cero.svg" alt="">
-            <div class="float-meta">
-              <span>React desde cero</span>
-              <strong>S/ 89.90</strong>
-            </div>
-          </div>
+          <div class="hero-featured-grid" id="heroFeatured"></div>
 
           <div class="float-chip chip-paid">
             <span class="chip-check" aria-hidden="true">
@@ -428,7 +414,7 @@
             <section class="admin-panel-box admin-settings-full">
               <div class="admin-box-head">
                 <h2>Productos destacados</h2>
-                <span class="admin-count-label" id="featuredCountLabel">Los primeros 2 se muestran en la portada principal</span>
+                <span class="admin-count-label" id="featuredCountLabel">Selecciona hasta 6 productos para la portada</span>
               </div>
               <div class="admin-featured-picker" id="featuredPicker"></div>
               <div class="admin-form-actions" style="margin-top:18px;">

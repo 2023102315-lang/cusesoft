@@ -3354,3 +3354,20 @@ select.input {
     transform: none;
   }
 }
+
+/* La selección de destacados determina cuántas tarjetas se muestran. */
+.hero-art:has(.hero-featured-grid) { height: auto; min-height: 340px; padding: 64px 0; align-self: center; }
+.hero-art[hidden] { display: none; }
+.hero-grid:has(> .hero-art[hidden]) { grid-template-columns: 1fr; }
+.hero-featured-grid { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.hero-art[data-count="1"] .hero-featured-grid { grid-template-columns: minmax(0, 340px); justify-content: center; }
+.hero-featured-card { width: 100%; min-width: 0; padding: 10px; text-align: left; font: inherit; color: var(--text); background: var(--surface-glass); border: 1px solid var(--border); border-radius: 20px; box-shadow: var(--shadow-md); cursor: pointer; }
+.hero-featured-card:focus-visible { outline: 3px solid var(--primary); outline-offset: 4px; }
+.hero-featured-card img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: var(--surface-2); border-radius: 12px; }
+.hero-featured-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; padding: 12px 4px 4px; font-size: 12px; }
+.hero-featured-meta > span { overflow-wrap: anywhere; }
+.hero-featured-meta strong { white-space: nowrap; }
+@media (max-width: 600px) { .hero-featured-grid { gap: 12px; } .hero-art:has(.hero-featured-grid) { min-height: 0; padding: 54px 0; } }
+@media (max-width: 360px) { .hero-featured-grid { grid-template-columns: 1fr; } }
+
+.hero-art:has(.hero-featured-grid):not([hidden]) { display: block; }

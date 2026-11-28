@@ -1,5 +1,5 @@
 import { config } from '../config.js';
-import { getSettings } from '../models/settings.js';
+import { getSettings, refreshSettings } from '../models/settings.js';
 import { getCategories, listProducts } from '../products.js';
 import { buildProductMeta, buildRobotsTxt, buildSitemapXml } from '../seo/seo.js';
 
@@ -7,7 +7,8 @@ export function getHealth(_req, res) {
   res.json({ ok: true, time: new Date().toISOString() });
 }
 
-export function getPublicConfig(_req, res) {
+export async function getPublicConfig(_req, res) {
+  await refreshSettings();
   res.json({
     storeName: config.storeName,
     currency: 'PEN',

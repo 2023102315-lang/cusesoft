@@ -171,26 +171,21 @@ function buyNow(productId) {
 }
 
 function syncHeroFeatured() {
-  const ids = state.config?.featuredIds;
-  if (!Array.isArray(ids) || !ids.length) return;
-  const featured = ids.map((id) => getProduct(id)).filter(Boolean);
-  if (!featured.length) return;
-
-  ['.float-a', '.float-b'].forEach((selector, idx) => {
-    const card = document.querySelector(selector);
-    const product = featured[idx];
-    if (!card || !product) return;
-    const img = card.querySelector('img');
-    const title = card.querySelector('.float-meta span');
-    const price = card.querySelector('.float-meta strong');
-    if (img && product.cover) img.src = product.cover;
-    if (title) title.textContent = product.name;
-    if (price) price.textContent = formatMoney(product.price);
-  });
+  const grid = $('#heroFeatured');
+  const art = $('#heroArt');
+  if (!grid || !art) return;
+  const ids = Array.isArray(state.config?.featuredIds) ? [...new Set(state.config.featuredIds)] : [];
+  const featured = ids.map((id) => getProduct(id)).filter((product) => product && product.active !== false);
+  art.hidden = featured.length === 0;
+  art.dataset.count = String(featured.length);
+  grid.innerHTML = featured.map((product) => `<button class="hero-featured-card" type="button" data-product="${esc(product.id)}" aria-label="Ver ${esc(product.name)}">
+    <img src="${esc(product.cover)}" alt="" loading="eager">
+    <span class="hero-featured-meta"><span>${esc(product.name)}</span><strong>${formatMoney(product.price)}</strong></span>
+  </button>`).join('');
 }
 
 export async function initCatalog() {
-  for (const root of [$('#productGrid'), $('#productModalBody')]) {
+  for (const root of [$('#productGrid'), $('#productModalBody'), $('#heroFeatured')]) {
     root?.addEventListener('error', (event) => {
       const image = event.target;
       if (!(image instanceof HTMLImageElement) || image.dataset.fallback) return;
@@ -198,6 +193,11 @@ export async function initCatalog() {
       image.src = '/assets/product-placeholder.svg';
     }, true);
   }
+  $('#heroFeatured')?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-product]');
+    if (button) openProduct(button.dataset.product);
+  });
+  document.addEventListener('cs:config:updated', syncHeroFeatured);
   skeletonGrid();
 
   $('#searchInput')?.addEventListener('input', (event) => {

@@ -1,9 +1,6 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { config, dataDir } from '../config.js';
-
-const settingsFile = path.join(dataDir, 'settings.json');
-
+import { config } from '../config.js';
+import { HttpError } from '../util.js';
+import { readStoreSettings, writeStoreSettings } from '../supabase.js';
 function defaultSettings() {
   return {
     storeName: config.storeName,
@@ -16,22 +13,14 @@ function defaultSettings() {
   };
 }
 
-function loadSettings() {
-  const base = defaultSettings();
-  try {
-    const raw = fs.readFileSync(settingsFile, 'utf8');
-    const parsed = JSON.parse(raw);
-    return {
-      ...base,
-      ...(parsed && typeof parsed === 'object' ? parsed : {}),
-      featuredIds: Array.isArray(parsed?.featuredIds) ? parsed.featuredIds : base.featuredIds,
-    };
-  } catch {
-    return base;
-  }
-}
+let settings = defaultSettings();
 
-let settings = loadSettings();
+export async function refreshSettings() {
+  const stored = await readStoreSettings();
+  settings = { ...defaultSettings(), ...(stored || {}) };
+  applyToConfig(settings);
+  return getSettings();
+}
 
 function applyToConfig(current) {
   config.storeName = current.storeName;
@@ -44,17 +33,12 @@ function applyToConfig(current) {
 
 applyToConfig(settings);
 
-function saveSettings() {
-  const tmp = `${settingsFile}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(settings, null, 2));
-  fs.renameSync(tmp, settingsFile);
-}
-
 export function getSettings() {
   return { ...settings, featuredIds: [...(settings.featuredIds || [])] };
 }
 
-export function updateSettings(patch) {
+export async function updateSettings(patch) {
+  await refreshSettings();
   const next = { ...settings };
 
   if (patch?.storeName !== undefined) {
@@ -80,11 +64,13 @@ export function updateSettings(patch) {
     next.yapeQrImage = String(patch.yapeQrImage).trim().slice(0, 240);
   }
   if (Array.isArray(patch?.featuredIds)) {
-    next.featuredIds = [...new Set(patch.featuredIds.map((id) => String(id).trim()).filter(Boolean))].slice(0, 6);
+    next.featuredIds = [...new Set(patch.featuredIds.map((id) => String(id).trim()).filter(Boolean))];
+    if (next.featuredIds.length > 6) throw new HttpError(400, 'Selecciona como máximo 6 productos destacados.');
   }
 
+  await writeStoreSettings(next);
   settings = next;
   applyToConfig(settings);
-  saveSettings();
+
   return getSettings();
 }

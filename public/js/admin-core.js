@@ -621,8 +621,9 @@ export function createAdminController({
   function updateFeaturedCount() {
     const label = $('#featuredCountLabel');
     if (!label) return;
-    const count = $$('#featuredPicker input[name="featuredIds"]:checked').length;
-    label.textContent = `${count} / 6 seleccionados (los 2 primeros salen en la portada)`;
+    const count = $('#featuredPicker input[name="featuredIds"]:checked').length;
+    $('#featuredPicker input[name="featuredIds"]').forEach((input) => { input.disabled = count >= 6 && !input.checked; });
+    label.textContent = `${count} / 6 seleccionados (todos se muestran en la portada)`;
   }
 
   function renderSettings() {

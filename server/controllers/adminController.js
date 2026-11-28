@@ -3,7 +3,7 @@ import { config, publicDir } from '../config.js';
 import { listOutbox } from '../mailer.js';
 import { safeEquals } from '../middlewares/auth.js';
 import { getDb, publicUser } from '../models/db.js';
-import { getSettings, updateSettings } from '../models/settings.js';
+import { getSettings, refreshSettings, updateSettings } from '../models/settings.js';
 import { approveOrder, listAllOrders, rejectOrder } from '../orders.js';
 import {
   createProduct,
@@ -125,12 +125,13 @@ export function deleteProductAdmin(req, res) {
   res.json(deleteProduct(req.params.id));
 }
 
-export function getSettingsAdmin(_req, res) {
+export async function getSettingsAdmin(_req, res) {
+  await refreshSettings();
   res.json({ settings: getSettings() });
 }
 
-export function updateSettingsAdmin(req, res) {
-  const settings = updateSettings(req.body);
+export async function updateSettingsAdmin(req, res) {
+  const settings = await updateSettings(req.body);
   res.json({ settings });
 }
 

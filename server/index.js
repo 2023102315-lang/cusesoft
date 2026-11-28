@@ -45,7 +45,7 @@ import {
   refreshProducts,
   updateProduct,
 } from './products.js';
-import { getSettings, updateSettings } from './models/settings.js';
+import { getSettings, refreshSettings, updateSettings } from './models/settings.js';
 import { deleteCoverFromStorage, uploadCoverToStorage } from './supabase.js';
 import {
   createRateLimiter,
@@ -168,7 +168,9 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true, time: new Date().toISOString() });
 });
 
-app.get('/api/config', (_req, res) => {
+app.get('/api/config', async (_req, res) => {
+  await refreshSettings();
+  res.setHeader('Cache-Control', 'no-store');
   res.json({
     storeName: config.storeName,
     currency: 'PEN',
@@ -704,12 +706,13 @@ app.post(
   },
 );
 
-app.get('/api/admin/settings', requireAdmin, (_req, res) => {
+app.get('/api/admin/settings', requireAdmin, async (_req, res) => {
+  await refreshSettings();
   res.json({ settings: getSettings() });
 });
 
-app.patch('/api/admin/settings', requireAdmin, (req, res) => {
-  const settings = updateSettings(req.body);
+app.patch('/api/admin/settings', requireAdmin, async (req, res) => {
+  const settings = await updateSettings(req.body);
   res.json({ settings });
 });
 
@@ -850,6 +853,7 @@ app.use((error, _req, res, _next) => {
   });
 });
 
+await refreshSettings();
 await initializeUsers();
 await initializeProducts();
 
