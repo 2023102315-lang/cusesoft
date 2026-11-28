@@ -3371,3 +3371,39 @@ select.input {
 @media (max-width: 360px) { .hero-featured-grid { grid-template-columns: 1fr; } }
 
 .hero-art:has(.hero-featured-grid):not([hidden]) { display: block; }
+
+/* Dos destacados recuperan la composición escalonada de la portada. */
+@media (min-width: 961px) {
+  .hero-art[data-count="2"] {
+    height: 470px;
+    min-height: 470px;
+    padding: 0;
+  }
+
+  .hero-art[data-count="2"] .hero-featured-grid {
+    display: block;
+    height: 100%;
+  }
+
+  .hero-art[data-count="2"] .hero-featured-card {
+    position: absolute;
+    width: min(238px, 46%);
+    box-shadow: var(--shadow-lg);
+  }
+
+  .hero-art[data-count="2"] .hero-featured-card:first-child {
+    top: 34px;
+    left: 8px;
+    transform: rotate(-5deg);
+  }
+
+  .hero-art[data-count="2"] .hero-featured-card:last-child {
+    right: 8px;
+    bottom: 44px;
+    transform: rotate(4deg);
+  }
+
+  .hero-art[data-count="2"] .hero-featured-card img {
+    aspect-ratio: 800 / 520;
+  }
+}
