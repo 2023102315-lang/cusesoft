@@ -83,7 +83,7 @@ const controller = createAdminController({
 
 export function setView(view) {
   const isAdmin = Boolean(state.user?.isAdmin);
-  const next = view === 'admin' && isAdmin ? 'admin' : 'store';
+  const next = view === 'purchases' ? 'purchases' : view === 'admin' && isAdmin ? 'admin' : 'store';
   currentView = next;
 
   const storeView = $('#storeView');
@@ -92,7 +92,12 @@ export function setView(view) {
 
   if (storeView) storeView.hidden = next !== 'store';
   if (adminView) adminView.hidden = next !== 'admin';
+  if ($('#purchasesView')) $('#purchasesView').hidden = next !== 'purchases';
+  $('#purchasesNavBtn')?.classList.toggle('is-active', next === 'purchases');
+  if ($('#purchasesNavBtn')) $('#purchasesNavBtn').setAttribute('aria-pressed', String(next === 'purchases'));
   if (navBtn) navBtn.classList.toggle('is-active', next === 'admin');
+  document.dispatchEvent(new CustomEvent('cs:view', { detail: { view: next } }));
+  requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'instant' }));
 
   if (next === 'admin') {
     if (!controller.state.loaded) {
@@ -122,11 +127,12 @@ export function initAdminPanel() {
   document.addEventListener('click', (event) => {
     const viewTrigger = event.target.closest('[data-view]');
     if (viewTrigger) {
+      if (viewTrigger.matches('a') && viewTrigger.dataset.view === 'purchases') event.preventDefault();
       setView(viewTrigger.dataset.view);
       return;
     }
 
-    if (currentView === 'admin' && event.target.closest('.brand')) {
+    if (currentView !== 'store' && event.target.closest('.brand')) {
       setView('store');
     }
   });
@@ -146,7 +152,7 @@ export function initAdminPanel() {
 
   document.addEventListener('cs:auth', (event) => {
     syncAdminAccess();
-    if (event.detail?.user?.isAdmin && !event.detail?.intent) {
+    if (event.detail?.user?.isAdmin && !event.detail?.intent && currentView !== 'purchases') {
       setView('admin');
     }
   });

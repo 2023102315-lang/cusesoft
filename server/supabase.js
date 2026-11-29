@@ -219,7 +219,7 @@ async function productsRequest(query, body, method = body ? 'POST' : 'GET') {
 }
 
 function mapProduct(row) {
-  const cover = row.cover || '/assets/covers/freelance-os.svg';
+  const cover = row.cover || '/assets/product-placeholder.svg';
   const coverPath = row.cover_path || extractStorageCoverPath(cover) || null;
   return {
     id: row.id,
@@ -255,7 +255,7 @@ function productRow(product, includeCoverPath = productsHasCoverPathColumn) {
     description: product.description || '',
     price: Number(product.price),
     compare_at: product.compareAt != null ? Number(product.compareAt) : null,
-    cover: product.cover || '/assets/covers/freelance-os.svg',
+    cover: product.cover || '/assets/product-placeholder.svg',
     accent: product.accent || '#8b5cf6',
     includes: Array.isArray(product.includes) ? product.includes : [],
     rating: Number(product.rating ?? 5),

@@ -88,6 +88,16 @@ function slugify(value) {
     .slice(0, 60);
 }
 
+export function productCover(product) {
+  const cover = String(product.cover || '');
+  if (!cover) return '/assets/product-placeholder.svg';
+  if (cover.startsWith('/assets/covers/')) {
+    const target = path.resolve(publicDir, '.' + cover);
+    if (!target.startsWith(coversDir + path.sep) || !fs.existsSync(target)) return '/assets/product-placeholder.svg';
+  }
+  return cover;
+}
+
 function fileInfo(product) {
   if (product.filePath) return { label: product.fileType || 'ZIP', exists: true, size: product.fileSize ?? null };
   const filePath = productFilePath(product);
@@ -146,7 +156,7 @@ export function listProducts() {
         description: product.description,
         price: product.price,
         compareAt: product.compareAt || null,
-        cover: product.cover,
+        cover: productCover(product),
         accent: product.accent || '#8b5cf6',
         includes: product.includes || [],
         rating: product.rating || 5,
@@ -165,6 +175,7 @@ export function listAdminProducts() {
     const coverPath = product.coverPath || extractStorageCoverPath(product.cover) || null;
     return {
       ...product,
+      cover: productCover(product),
       coverPath,
       active: product.active !== false,
       tutorialUrl,

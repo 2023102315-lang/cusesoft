@@ -1,6 +1,6 @@
 import { config } from '../config.js';
 import { getSettings, refreshSettings } from '../models/settings.js';
-import { getCategories, listProducts } from '../products.js';
+import { getCategories, listProducts, productCover } from '../products.js';
 import { buildProductMeta, buildRobotsTxt, buildSitemapXml } from '../seo/seo.js';
 
 export function getHealth(_req, res) {
@@ -32,6 +32,7 @@ export function getProducts(_req, res) {
 export function renderProductPage(req, res, next) {
   const product = listProducts().find((item) => item.id === req.params.id);
   if (!product) return next();
+  product.cover = productCover(product);
   const meta = buildProductMeta(product);
   return res.render('product', {
     product,

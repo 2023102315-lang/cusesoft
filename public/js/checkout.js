@@ -126,7 +126,7 @@ function payView() {
         <div class="qr-frame"><img src="${esc(qr.image)}" alt="QR de Yape para el pedido ${esc(order.code)}"></div>
         <div class="qr-amount"><span>Monto a pagar</span>${formatMoney(order.total)}</div>
         <div class="qr-owner">Yapea a <strong>${esc(qr.merchant.name)}</strong></div>
-        <div class="qr-phone">${icons.user} ${esc(qr.merchant.phone)}</div>
+        <div class="qr-phone">${icons.user}<span>${esc(qr.merchant.phone)}</span></div>
         <div class="qr-owner" style="margin-top:10px;">Pedido <span class="order-chip">${esc(order.code)}</span></div>
         ${qr.generated && state.config?.devMode ? `<p class="qr-dev-note">QR de demostración. Para cobrar de verdad, configura <strong>YAPE_QR_IMAGE</strong> con la imagen de tu QR oficial de Yape.</p>` : ''}
       </div>
@@ -136,7 +136,7 @@ function payView() {
           <h3>Cómo completar el pago</h3>
           <ol>
             <li>Abre Yape, toca el ícono de escanear y apunta al QR.</li>
-            <li>Verifica que el monto sea <strong>${formatMoney(order.total)}</strong> y confirma el pago.</li>
+            <li><span>Verifica que el monto sea <strong>${formatMoney(order.total)}</strong> y confirma el pago.</span></li>
             <li>Copia el número de operación del comprobante y vuelve aquí.</li>
           </ol>
         </div>
@@ -184,9 +184,9 @@ function confirmView() {
             <input class="input" id="operationCode" name="operationCode" type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="20" placeholder="Ej. 123456789" required>
             <p class="code-help">Puedes escribirlo con o sin espacios. Entre 6 y 20 letras o dígitos.</p>
           </div>
-          <label class="field" for="paymentReceipt">Comprobante de Yape (imagen o PDF, hasta 5 MB)</label>
-          <input class="input" id="paymentReceipt" type="file" accept="image/jpeg,image/png,image/webp,application/pdf">
-          <p class="form-note">El comprobante es privado. El administrador lo revisará antes de habilitar las descargas.</p>
+          <label class="field" for="paymentReceipt">Comprobante de Yape</label>
+          <input class="input receipt-input" id="paymentReceipt" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" aria-describedby="receiptHelp">
+          <p class="form-note" id="receiptHelp">JPG, PNG, WebP o PDF · Hasta 5 MB.<br>Tu comprobante es privado. Lo revisaremos antes de habilitar las descargas.</p>
           <div class="form-error" id="payError" role="alert" ${view.error ? '' : 'hidden'}>${esc(view.error)}</div>
           <button class="btn btn-primary btn-block btn-lg" type="submit" id="confirmPayBtn">Enviar pago para revisión</button>
         </form>

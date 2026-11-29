@@ -2,7 +2,7 @@ import { tutorialMarkup } from './tutorial.js';
 import { api } from './api.js';
 import { openAuth } from './auth.js';
 import { openCheckoutWithOrder } from './checkout.js';
-import { setUser, state } from './state.js';
+import { setUser, state, subscribe } from './state.js';
 import {
   $,
   closeModal,
@@ -19,6 +19,7 @@ const account = {
   loading: false,
   error: '',
   busy: false,
+  requestId: 0,
 };
 
 function avatarMarkup(user, size = '') {
@@ -34,7 +35,8 @@ function statusChip(status) {
     paid: 'Pagado',
     pending: 'Pendiente',
     verifying: 'En verificación',
-    expired: 'Expirado',
+    expired: 'Vencido',
+    rejected: 'Rechazado',
   };
   return `<span class="status-chip status-${esc(status)}">${esc(labels[status] || status)}</span>`;
 }
@@ -46,13 +48,12 @@ function orderCard(order) {
   if (order.status === 'paid' && order.links?.length) {
     actions = `
       <div class="order-links">
-        ${order.links
-          .map(
-            (link) => `
-            <a class="btn btn-primary" href="${esc(link.downloadUrl)}">${icons.download} ${esc(link.name)}</a>
-            ${tutorialMarkup(link.tutorialUrl, link.name)}`,
-          )
-          .join('')}
+        ${order.links.map(link => `
+          <div class="purchase-resource">
+            <strong class="purchase-resource-name">${esc(link.name)}</strong>
+            <a class="btn btn-primary" href="${esc(link.downloadUrl)}" aria-label="Descargar ${esc(link.name)}">${icons.download} Descargar archivo</a>
+            ${tutorialMarkup(link.tutorialUrl, link.name)}
+          </div>`).join('')}
       </div>`;
   } else if (order.status === 'pending') {
     actions = `<button class="btn btn-primary btn-sm" type="button" data-resume="${esc(order.id)}">Continuar pago</button>`;
@@ -71,8 +72,9 @@ function orderCard(order) {
       <p class="order-card-names">${esc(names)}</p>
       <div class="order-card-foot">
         <span class="price"><strong>${`S/ ${Number(order.total).toFixed(2)}`}</strong></span>
-        ${actions}
+        <span class="small muted">${order.items.length} ${order.items.length === 1 ? 'producto' : 'productos'}</span>
       </div>
+      <div class="order-card-actions">${actions || '<span class="small muted">Sin acciones disponibles.</span>'}</div>
     </div>`;
 }
 
@@ -108,16 +110,12 @@ function profileView() {
           : ''
       }
       <div class="profile-actions">
-        <span class="small muted">Sesión protegida con cookie HttpOnly</span>
+        <span class="small muted">Gestiona tu perfil y tus compras</span>
         <button class="btn btn-ghost btn-sm" type="button" data-logout>Cerrar sesión</button>
       </div>
     </div>
 
-    <div class="orders-head">
-      <h3>Mis compras</h3>
-      <button class="link-btn" type="button" data-refresh>Actualizar</button>
-    </div>
-    <div id="ordersList">${ordersView()}</div>
+    <button class="btn btn-primary btn-block" type="button" data-view="purchases">Ver mis compras y pedidos</button>
   `;
 }
 
@@ -131,23 +129,43 @@ function ordersView() {
   if (!account.orders.length) {
     return `<div class="account-empty">Todavía no tienes compras. Explora el catálogo y estrena tu primer recurso.</div>`;
   }
-  return `<div class="orders-list">${account.orders.map(orderCard).join('')}</div>`;
+  const sorted = [...account.orders].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  const paid = sorted.filter(order => order.status === 'paid');
+  const pending = sorted.filter(order => ['pending', 'verifying'].includes(order.status));
+  const history = sorted.filter(order => !['paid', 'pending', 'verifying'].includes(order.status));
+  const section = (title, orders) => orders.length ? `<section class="purchase-section"><h4>${title}<span>${orders.length}</span></h4><div class="orders-list">${orders.map(orderCard).join('')}</div></section>` : '';
+  return `${section('Compras disponibles', paid)}${section('Pedidos en proceso', pending)}
+    ${history.length ? `<details class="purchase-history"><summary>Historial de pedidos <span>${history.length}</span></summary><div class="orders-list">${history.map(orderCard).join('')}</div></details>` : ''}`;
 }
 
 function render() {
   const body = $('#accountModalBody');
   if (!body) return;
-  body.innerHTML = profileView();
+  body.innerHTML = state.user ? profileView() : '';
+  renderPurchases();
+}
+
+function renderPurchases() {
+  const body = $('#purchasesBody');
+  if (!body) return;
+  if (!state.user) {
+    body.innerHTML = `<div class="account-empty"><h2>Ingresa para ver tus compras</h2><p>Usa la cuenta con la que realizaste tus pedidos.</p><button class="btn btn-primary" type="button" data-open-auth>Ingresar a mi cuenta</button></div>`;
+    return;
+  }
+  body.innerHTML = `<div class="orders-head"><p class="small muted">${esc(state.user.email)}</p><button class="btn btn-ghost btn-sm" type="button" data-refresh>Actualizar pedidos</button></div>${ordersView()}`;
 }
 
 async function loadOrders({ showSkeleton = true } = {}) {
+  const requestId = ++account.requestId;
   account.loading = showSkeleton;
   account.error = '';
   if (showSkeleton) render();
   try {
     const data = await api.getOrders();
+    if (requestId !== account.requestId) return;
     account.orders = data.orders || [];
   } catch (error) {
+    if (requestId !== account.requestId) return;
     if (error.status === 401) {
       setUser(null);
       closeModal('accountModal');
@@ -156,8 +174,11 @@ async function loadOrders({ showSkeleton = true } = {}) {
     }
     account.error = error.message;
   } finally {
-    account.loading = false;
-    if ($('#accountModal')?.classList.contains('is-open')) render();
+    if (requestId === account.requestId) {
+      account.loading = false;
+      if ($('#accountModal')?.classList.contains('is-open')) render();
+      renderPurchases();
+    }
   }
 }
 
@@ -221,7 +242,26 @@ export function initAccount() {
   const body = $('#accountModalBody');
   if (!body) return;
 
-  body.addEventListener('click', (event) => {
+  document.addEventListener('cs:view', (event) => {
+    if (event.detail?.view !== 'purchases') return;
+    closeModal('accountModal');
+    renderPurchases();
+    $('#purchasesTitle')?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0 });
+    if (state.user) loadOrders();
+  });
+  subscribe((event) => {
+    if (event !== 'user') return;
+    account.requestId++;
+    account.loading = false;
+    account.error = '';
+    account.orders = [];
+    renderPurchases();
+    if (!$('#purchasesView')?.hidden && state.user) loadOrders();
+  });
+
+  document.addEventListener('click', (event) => {
+    if (!event.target.closest('#accountModalBody, #purchasesBody')) return;
     if (event.target.closest('[data-logout]')) {
       logout();
       return;

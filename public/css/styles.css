@@ -27,8 +27,10 @@
   --danger-text: #fecdd3;
   --warning: #fbbf24;
   --warning-text: #fde68a;
-  --header-scrolled: rgba(7, 6, 13, 0.78);
-  --footer-bg: rgba(5, 4, 10, 0.6);
+  --header-bg: #1b1230;
+  --header-scrolled: rgba(27, 18, 48, 0.97);
+  --header-border: #3c285d;
+  --footer-bg: #10091f;
   --drawer-bg: #0c0916;
   --modal-bg: #0d0a17;
   --scrim-bg: rgba(4, 3, 9, 0.66);
@@ -80,8 +82,10 @@
   --danger-text: #be123c;
   --warning: #d97706;
   --warning-text: #92400e;
-  --header-scrolled: rgba(247, 245, 252, 0.85);
-  --footer-bg: rgba(239, 236, 248, 0.85);
+  --header-bg: #ede5fc;
+  --header-scrolled: rgba(237, 229, 252, 0.97);
+  --header-border: #d4c2f1;
+  --footer-bg: #211335;
   --drawer-bg: #ffffff;
   --modal-bg: #ffffff;
   --scrim-bg: rgba(24, 16, 48, 0.42);
@@ -395,13 +399,14 @@ ol {
   position: sticky;
   top: 0;
   z-index: 60;
-  border-bottom: 1px solid transparent;
+  background: var(--header-bg);
+  border-bottom: 1px solid var(--header-border);
   transition: background-color 0.25s, border-color 0.25s, backdrop-filter 0.25s;
 }
 
 .site-header.is-scrolled {
   background: var(--header-scrolled);
-  border-bottom-color: var(--border);
+  border-bottom-color: var(--header-border);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
 }
@@ -1444,6 +1449,13 @@ ol {
 /* Footer ---------------------------------------------------------- */
 
 .site-footer {
+  --text: #f5f2ff;
+  --muted: #d0c3e5;
+  --muted-2: #b9a7d4;
+  --border: rgba(220, 200, 255, 0.18);
+  --primary-text: #d8b4fe;
+  --accent-text: #d9f99d;
+  color: var(--text);
   margin-top: 40px;
   border-top: 1px solid var(--border);
   background: var(--footer-bg);
@@ -1817,6 +1829,33 @@ ol {
 
 .input::placeholder {
   color: var(--muted-2);
+}
+
+.receipt-input {
+  min-width: 0;
+  padding: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.receipt-input::file-selector-button {
+  min-height: 40px;
+  margin-right: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--primary-soft);
+  color: var(--primary-text-soft);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.receipt-input::file-selector-button:hover {
+  background: var(--glass-3);
 }
 
 .input:focus {
@@ -2327,7 +2366,7 @@ select.input {
 
 .checkout-grid {
   display: grid;
-  grid-template-columns: 1.05fr 0.95fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 26px;
   align-items: start;
 }
@@ -2345,12 +2384,15 @@ select.input {
   padding: 12px;
   border-radius: 18px;
   background: #fff;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+  max-width: 100%;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
 }
 
 .qr-frame img {
   width: 232px;
-  height: 232px;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 1;
   object-fit: contain;
   border-radius: 8px;
 }
@@ -2394,6 +2436,20 @@ select.input {
   font-family: var(--mono);
   font-size: 12px;
   font-weight: 700;
+  max-width: 100%;
+  white-space: nowrap;
+}
+
+.qr-phone svg {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+}
+
+.qr-phone span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .qr-dev-note {
@@ -2407,6 +2463,7 @@ select.input {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-width: 0;
 }
 
 .checkout-summary {
@@ -2506,6 +2563,36 @@ select.input {
   font-size: 11.5px;
   line-height: 1.55;
   counter-increment: pay;
+}
+
+.pay-instructions li strong {
+  white-space: nowrap;
+}
+
+/* Keep checkout usable on short screens and at increased browser zoom. */
+#checkoutModal .modal-panel {
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: 26px;
+}
+
+#checkoutModal .modal-head {
+  margin-bottom: 16px;
+}
+
+#checkoutModal .checkout-steps {
+  margin-bottom: 20px;
+}
+
+#checkoutModal .qr-card {
+  min-width: 0;
+  padding: 20px;
+}
+
+#checkoutModal .checkout-actions .btn {
+  min-height: 44px;
+  white-space: normal;
+  text-align: center;
 }
 
 .pay-instructions li::before {
@@ -2873,6 +2960,8 @@ select.input {
 
 .order-card-foot .price {
   font-size: 12px;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .order-card-foot .price strong {
@@ -2880,14 +2969,74 @@ select.input {
 }
 
 .order-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
+  display: grid;
+  gap: 12px;
 }
 
 .order-links .btn {
-  padding: 7px 11px;
-  font-size: 10.5px;
+  padding: 10px 14px;
+  min-height: 42px;
+  font-size: 12px;
+}
+
+.order-links .btn svg {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+}
+
+#accountModal .modal-panel { max-width: 720px; }
+.order-card-head { flex-wrap: wrap; }
+.order-card { min-width: 0; }
+.order-card-names { overflow-wrap: anywhere; font-size: 13px; }
+.order-card-actions { margin-top: 14px; }
+.order-card-actions:has(.order-links) { border-top: 1px solid var(--border); padding-top: 14px; }
+.purchase-section { margin-bottom: 24px; }
+.purchase-section h4 { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 14px; }
+.purchase-section h4 span, .purchase-history summary span { padding: 3px 8px; border-radius: 20px; background: var(--primary-soft); color: var(--primary-text-soft); font-size: 11px; }
+.purchase-resource { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 14px; }
+.purchase-resource-name { font-size: 13px; overflow-wrap: anywhere; }
+.purchase-resource .tutorial-player, .purchase-resource > .btn-ghost { grid-column: 1 / -1; min-width: 0; }
+.purchase-resource .tutorial-player summary { font-size: 12px; overflow-wrap: anywhere; }
+.purchase-history { border-top: 1px solid var(--border); padding-top: 16px; }
+.purchase-history > summary { cursor: pointer; color: var(--muted); font-size: 13px; padding: 6px 0; }
+.purchase-history > .orders-list { margin-top: 14px; }
+.purchases-container { max-width: 1040px; }
+.purchases-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-bottom: 28px; }
+.purchases-heading h1 { font-size: clamp(26px, 4vw, 38px); margin: 8px 0 10px; letter-spacing: -0.035em; }
+.purchases-heading p { color: var(--muted); max-width: 60ch; line-height: 1.6; }
+.purchases-heading > .btn { flex-shrink: 0; }
+.purchases-nav.is-active { color: var(--primary-text-soft); background: var(--primary-soft); }
+.purchases-view .orders-list { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; }
+.purchases-view .order-card { padding: 20px; }
+.purchases-view .account-empty p { margin: 10px 0 20px; }
+@media (max-width: 860px) {
+  .purchases-view .orders-list { grid-template-columns: minmax(0, 1fr); }
+  .purchases-heading { flex-direction: column; gap: 16px; }
+}
+@media (max-width: 720px) {
+  #siteHeader .header-inner { flex-direction: column; align-items: stretch; height: auto; min-height: 112px; padding-block: 12px; gap: 10px; }
+  #siteHeader .brand { align-self: flex-start; }
+  #siteHeader .header-actions { width: 100%; margin-left: 0; gap: 8px; justify-content: flex-end; }
+  #siteHeader .purchases-nav { margin-right: auto; padding: 10px 12px; min-height: 42px; font-size: 12px; }
+  #siteHeader .theme-btn, #siteHeader .cart-btn { flex-shrink: 0; }
+}
+
+.purchases-view { min-height: 65dvh; }
+#purchasesView[hidden], #storeView[hidden], #adminView[hidden] { display: none; }
+@media (max-width: 520px) {
+  .purchase-resource { grid-template-columns: minmax(0, 1fr); }
+  .purchase-resource > .btn {
+    width: fit-content;
+    max-width: 100%;
+    min-height: 40px;
+    padding: 9px 14px;
+    border-radius: 10px;
+    gap: 8px;
+    font-size: 12px;
+    white-space: normal;
+  }
+  .order-card-head .order-code { font-size: 10px; letter-spacing: 0; }
 }
 
 .account-empty {
@@ -3243,6 +3392,10 @@ select.input {
     padding: 26px 20px;
   }
 
+  #checkoutModal .modal-panel {
+    padding: 26px 18px;
+  }
+
   .modal-xl {
     padding: 0;
   }
@@ -3262,8 +3415,8 @@ select.input {
   }
 
   .qr-frame img {
-    width: 210px;
-    height: 210px;
+    width: min(210px, 100%);
+    height: auto;
   }
 
   .download-item {
