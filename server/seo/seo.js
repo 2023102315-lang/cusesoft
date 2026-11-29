@@ -29,7 +29,7 @@ export function buildProductMeta(product) {
 
 
   return {
-    title: `${product.name} — ${config.storeName} Store`,
+    title: `${product.name}${product.category ? ` | ${product.category}` : ''} | ${config.storeName}`,
     description,
     canonicalUrl: url,
     ogImage: image,
@@ -79,8 +79,8 @@ export function serializeJsonLd(value) {
 
 export function buildHomeSeo(products) {
   const url = `${config.appUrl}/`;
-  const title = `${config.storeName} Store — Plantillas, cursos y recursos digitales`;
-  const description = 'Plantillas, cursos y recursos digitales. Compra con Yape y accede a tus productos desde tu cuenta en CuseSoft.';
+  const title = `Comprar cursos y plantillas digitales en Perú | ${config.storeName}`;
+  const description = `Compra cursos de programación y plantillas digitales en Perú con ${config.storeName}. Paga en soles con Yape y accede a tus archivos e instrucciones desde tu cuenta.`;
   const graph = [
     { '@type': 'Organization', '@id': `${url}#organization`, name: config.storeName, url },
     { '@type': 'WebSite', '@id': `${url}#website`, name: config.storeName, url, inLanguage: 'es-PE', publisher: { '@id': `${url}#organization` } },
