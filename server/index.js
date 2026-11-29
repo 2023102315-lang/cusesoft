@@ -802,7 +802,10 @@ app.use(
     etag: true,
     maxAge: config.env === 'production' ? '1h' : 0,
     setHeaders(res, filePath) {
-      if (filePath.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');
+      // HTML and unversioned modules/styles must revalidate after a deployment.
+      if (/\.(html|js|css)$/i.test(filePath)) {
+        res.setHeader('Cache-Control', 'no-cache');
+      }
     },
   }),
 );
