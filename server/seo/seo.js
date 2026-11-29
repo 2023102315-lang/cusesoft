@@ -27,20 +27,13 @@ export function buildProductMeta(product) {
     },
   };
 
-  if (product.rating && product.reviews) {
-    jsonLd.aggregateRating = {
-      '@type': 'AggregateRating',
-      ratingValue: String(product.rating),
-      reviewCount: String(product.reviews),
-    };
-  }
 
   return {
     title: `${product.name} — ${config.storeName} Store`,
     description,
     canonicalUrl: url,
     ogImage: image,
-    jsonLd: JSON.stringify(jsonLd),
+    jsonLd: serializeJsonLd(jsonLd),
   };
 }
 
@@ -55,12 +48,11 @@ function escapeXml(value) {
 
 export function buildSitemapXml(products) {
   const baseUrl = config.appUrl;
-  const today = new Date().toISOString().slice(0, 10);
   const urls = [
-    `  <url>\n    <loc>${escapeXml(baseUrl)}/</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>1.0</priority>\n  </url>`,
+    `  <url>\n    <loc>${escapeXml(baseUrl)}/</loc>\n    <changefreq>weekly</changefreq>\n    <priority>1.0</priority>\n  </url>`,
     ...products.map(
       (product) =>
-        `  <url>\n    <loc>${escapeXml(`${baseUrl}/producto/${encodeURIComponent(product.id)}`)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>`,
+        `  <url>\n    <loc>${escapeXml(`${baseUrl}/producto/${encodeURIComponent(product.id)}`)}</loc>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>`,
     ),
   ];
 
@@ -78,4 +70,32 @@ export function buildRobotsTxt() {
     `Sitemap: ${config.appUrl}/sitemap.xml`,
     '',
   ].join('\n');
+}
+
+// JSON-LD is embedded in a script element; escape HTML delimiters.
+export function serializeJsonLd(value) {
+  return JSON.stringify(value).replaceAll('<', '\\u003c');
+}
+
+export function buildHomeSeo(products) {
+  const url = `${config.appUrl}/`;
+  const title = `${config.storeName} Store — Plantillas, cursos y recursos digitales`;
+  const description = 'Plantillas, cursos y recursos digitales. Compra con Yape y accede a tus productos desde tu cuenta en CuseSoft.';
+  const graph = [
+    { '@type': 'Organization', '@id': `${url}#organization`, name: config.storeName, url },
+    { '@type': 'WebSite', '@id': `${url}#website`, name: config.storeName, url, inLanguage: 'es-PE', publisher: { '@id': `${url}#organization` } },
+    { '@type': 'ItemList', itemListElement: products.map((product, index) => ({ '@type': 'ListItem', position: index + 1, name: product.name, url: `${config.appUrl}/producto/${encodeURIComponent(product.id)}` })) },
+  ];
+  return `<link rel="canonical" href="${escapeXml(url)}">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_PE">
+<meta property="og:site_name" content="${escapeXml(config.storeName)}">
+<meta property="og:title" content="${escapeXml(title)}">
+<meta property="og:description" content="${escapeXml(description)}">
+<meta property="og:url" content="${escapeXml(url)}">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="${escapeXml(title)}">
+<meta name="twitter:description" content="${escapeXml(description)}">
+<script type="application/ld+json">${serializeJsonLd({ '@context': 'https://schema.org', '@graph': graph })}</script>
+`;
 }

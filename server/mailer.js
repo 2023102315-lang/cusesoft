@@ -1,30 +1,34 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import nodemailer from 'nodemailer';
 import { config, outboxDir } from './config.js';
 
-let transporter = null;
-
-if (config.mailerConfigured) {
-  transporter = nodemailer.createTransport({
-    host: config.smtp.host,
-    port: config.smtp.port,
-    secure: config.smtp.secure,
-    auth: { user: config.smtp.user, pass: config.smtp.pass },
-  });
-}
-
 export async function sendMail({ to, subject, html, text, meta = {} }) {
-  if (transporter) {
-    const info = await transporter.sendMail({
-      from: config.mailFrom,
-      to,
-      subject,
-      html,
-      text,
+  if (config.mailerConfigured) {
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${config.resendApiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: config.mailFrom,
+        to: Array.isArray(to) ? to : [to],
+        subject, html, text,
+        ...(config.mailReplyTo ? { reply_to: config.mailReplyTo } : {}),
+      }),
+      signal: AbortSignal.timeout(15000),
     });
-    return { delivered: true, messageId: info.messageId };
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.id) {
+      // Do not log provider response bodies: they may contain personal data.
+      throw new Error(`Resend no aceptó el correo (HTTP ${response.status}). Revisa dominio, remitente y API key.`);
+    }
+    // Accepted by the provider; inbox delivery is not confirmed by this response.
+    return { delivered: true, messageId: result.id };
+  }
+  if (!config.devMode) {
+    throw new Error('Configura RESEND_API_KEY y MAIL_FROM para enviar correos.');
   }
 
   const id = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;

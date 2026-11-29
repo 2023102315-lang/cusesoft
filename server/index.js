@@ -1,3 +1,4 @@
+import { buildHomeSeo } from './seo/seo.js';
 import express from 'express';
 import createDeliveryRoutes from './routes/delivery.js';
 import { fileURLToPath } from 'node:url';
@@ -710,6 +711,7 @@ app.patch('/api/admin/users/:id/role', requireAdmin, async (req, res) => {
 });
 
 app.get('/admin', (_req, res) => {
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   res.sendFile(path.join(publicDir, 'admin.html'));
 });
 
@@ -754,7 +756,7 @@ if (config.devMode || process.env.ALLOW_DEV_OUTBOX === 'true') {
       <h1 style="margin:6px 0 0;font-size:22px;">Bandeja de correos de desarrollo</h1>
     </div>
     <div style="padding:18px 26px 8px;font-size:13px;color:#6b6385;line-height:1.6;">
-      No hay SMTP configurado, así que los correos se guardan aquí. En producción configura SMTP_* en <code>.env</code>.
+      No hay Resend configurado, así que los correos se guardan aquí. En producción configura RESEND_API_KEY y MAIL_FROM en <code>.env</code>.
     </div>
     <table style="width:100%;border-collapse:collapse;">${rows || `<tr><td style="padding:34px;text-align:center;color:#8b81a8;">Todavía no se envió ningún correo.</td></tr>`}</table>
     <div style="padding:18px 26px 24px;"><a href="/" style="color:#6d28d9;font-weight:700;text-decoration:none;">← Volver a la tienda</a></div>
@@ -769,6 +771,17 @@ if (config.devMode || process.env.ALLOW_DEV_OUTBOX === 'true') {
     res.type('html').send(html);
   });
 }
+
+function renderHome(_req, res) {
+  const html = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
+  res.setHeader('Cache-Control', 'no-cache');
+  return res.type('html').send(html.replace('</head>', `${buildHomeSeo(listProducts())}</head>`));
+}
+app.get(['/', '/index.html'], renderHome);
+app.use((req, res, next) => {
+  if (req.path === '/admin' || req.path.startsWith('/api/')) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  next();
+});
 
 app.get('/producto/:id', renderProductPage);
 app.get('/sitemap.xml', getSitemap);
@@ -786,7 +799,8 @@ app.use(
 
 app.use((req, res, next) => {
   if (req.method === 'GET' && !req.path.startsWith('/api/') && req.accepts('html')) {
-    return res.sendFile(path.join(publicDir, 'index.html'));
+    res.setHeader('X-Robots-Tag', 'noindex');
+    return res.status(404).type('html').send('Página no encontrada. <a href="/">Volver a la tienda</a>');
   }
   return next();
 });
@@ -824,10 +838,10 @@ const server = app.listen(config.port, config.host, () => {
   console.log(`  ▸ Tienda:  ${config.appUrl}`);
   console.log(`  ▸ Modo:    ${config.env}`);
   if (config.devMode) {
-    console.log(`  ▸ Correos: ${config.appUrl}/api/dev/outbox (sin SMTP configurado)`);
+    console.log(`  ▸ Correos: ${config.appUrl}/api/dev/outbox (sin Resend configurado)`);
     console.log('  ▸ El código OTP también se muestra en pantalla para pruebas.');
   } else {
-    console.log(`  ▸ Correos: SMTP ${config.smtp.host}`);
+    console.log(config.mailerConfigured ? '  ▸ Correos: Resend API' : '  ▸ Correos: pendiente configurar RESEND_API_KEY y MAIL_FROM');
   }
   if (!config.googleClientId) {
     console.log('  ▸ Google:  desactivado (define GOOGLE_CLIENT_ID en .env)');

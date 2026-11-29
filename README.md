@@ -3,14 +3,14 @@
 Tienda de productos digitales con catálogo, cuentas por correo o Google, carrito, pago por Yape y entrega por correo.
 
 - **Frontend:** HTML, CSS y JavaScript sin frameworks; tienda y panel administrativo responsive, con tema claro y oscuro.
-- **Backend:** Node.js 22 o superior, Express 5 y Nodemailer 10.
+- **Backend:** Node.js 22 o superior, Express 5 y API HTTPS de Resend.
 - **Supabase:** usuarios, roles y catálogo mediante API REST con fetch nativo, sin SDK. Portadas en Supabase Storage.
 - **Persistencia:** pedidos, usuarios, catálogo y configuración en Supabase. Los archivos nuevos se guardan en Storage privado; server/files/ conserva únicamente archivos heredados. Los usuarios y la configuración de tienda se guardan en Supabase; los OTP y la caché de usuarios viven en memoria.
 - **Moneda:** soles peruanos (PEN).
 
 ## Instalación
 
-Requisitos: Node.js 22 o superior, npm y un proyecto Supabase. Google y SMTP son opcionales para sus respectivos flujos.
+Requisitos: Node.js 22 o superior, npm y un proyecto Supabase. Google y Resend son opcionales en desarrollo para sus respectivos flujos.
 
 ~~~powershell
 npm.cmd ci
@@ -47,9 +47,8 @@ Copia únicamente los nombres de variables de .env.example; guarda los valores r
 | SUPABASE_SECRET_KEY | Clave secreta del proyecto, exclusivamente para el backend. También se admite SUPABASE_SERVICE_ROLE_KEY heredada. |
 | SUPABASE_COVERS_BUCKET | Bucket de portadas; por defecto product-covers. Usa el mismo nombre en la configuración y en las políticas de Storage. |
 | GOOGLE_CLIENT_ID | ID del cliente web de Google; opcional. |
-| SMTP_HOST / SMTP_PORT | Servidor SMTP y puerto; 587 por defecto. |
-| SMTP_SECURE | true para TLS directo, normalmente en el puerto 465. |
-| SMTP_USER / SMTP_PASS | Credenciales del proveedor SMTP. |
+| RESEND_API_KEY | Clave de envío de Resend, solo en el servidor. |
+| MAIL_REPLY_TO | Buzón real opcional para recibir respuestas. |
 | MAIL_FROM | Remitente autorizado por el proveedor de correo. |
 | SESSION_SECRET | Secreto largo para firmar sesiones y descargas. En local puede generarse automáticamente; en producción configura un valor estable. |
 | STORE_NAME / SUPPORT_EMAIL | Nombre de tienda y correo de soporte. |
@@ -90,9 +89,9 @@ El administrador puede crear y editar productos desde el panel integrado o /admi
 
 El comprador inicia sesión, crea un pedido y paga por Yape. El número de operación lo declara el comprador: el proyecto no verifica el pago con una API bancaria. Para cobros reales, configura REQUIRE_MANUAL_APPROVAL=true y revisa los pagos antes de aprobarlos.
 
-Nodemailer envía los correos usando SMTP; puedes usar las credenciales SMTP de Resend u otro proveedor compatible. En compras se incluyen enlaces de descarga y, cuando esté configurado, el tutorial.
+Los correos se envían mediante la API HTTPS de Resend con fetch nativo, sin SMTP. En compras se incluyen enlaces de descarga y, cuando esté configurado, el tutorial.
 
-Sin SMTP, los correos se escriben en server/data/outbox para pruebas y el código OTP puede mostrarse en pantalla. No publiques esa bandeja ni expongas OTP en producción. Los OTP en memoria se pierden al reiniciar el proceso.
+En desarrollo sin Resend, los correos se escriben en server/data/outbox para pruebas y el código OTP puede mostrarse en pantalla. No publiques esa bandeja ni expongas OTP en producción. Los OTP en memoria se pierden al reiniciar el proceso.
 
 ## Estructura
 
@@ -106,7 +105,7 @@ server/
   products.js        Catálogo y gestión de portadas
   orders.js          Pedidos, pagos y descargas
   models/settings.js Configuración de tienda
-  mailer.js          SMTP y bandeja de desarrollo
+  mailer.js          API de Resend y bandeja de desarrollo
   data/products.json Catálogo de ejemplo para inicializar Supabase
   files/             Descargables privados, fuera de Git
 public/
@@ -139,7 +138,7 @@ npm.cmd audit
 
 Ignorar un archivo no lo retira si Git ya lo estaba siguiendo. Revisa también el contenido staged antes del push. Si una clave fue publicada antes, revócala y reemplázala: añadirla a .gitignore no la elimina del historial.
 
-En producción configura HTTPS, secretos propios y SMTP; aplica los scripts SQL y conserva almacenamiento persistente para los pedidos, ajustes y descargables locales. Publicar el código no despliega automáticamente el servidor ni crea las tablas.
+En producción configura HTTPS, secretos propios y Resend; aplica los scripts SQL y conserva almacenamiento persistente para los pedidos, ajustes y descargables locales. Publicar el código no despliega automáticamente el servidor ni crea las tablas.
 
 ## Problemas frecuentes
 
@@ -148,7 +147,7 @@ En producción configura HTTPS, secretos propios y SMTP; aplica los scripts SQL 
 - **No aparece el permiso de administrador:** revisa role en public.users y vuelve a iniciar sesión.
 - **Error de portada:** comprueba el formato real del archivo, el máximo de 5 MB y que la migración de Storage esté aplicada.
 - **La imagen se ve igual tras cambiar estilos:** recarga con Ctrl + F5.
-- **No llega el correo:** revisa SMTP, remitente autorizado, límites del proveedor y spam. Sin SMTP, consulta la bandeja de desarrollo.
+- **No llega el correo:** revisa Resend, remitente autorizado, límites del proveedor y spam. En local sin Resend, consulta la bandeja de desarrollo.
 - **Enlaces con otro dominio:** corrige APP_URL y reinicia.
 
 ## Limitaciones actuales
@@ -157,7 +156,7 @@ Los usuarios, pedidos, catálogo y configuración están en Supabase. La caché 
 
 ## Docker, distribución portable y SEO
 
-El repositorio incluye Dockerfile, docker-compose.yml y los lanzadores iniciar.bat, iniciar-dev.bat e iniciar.sh. Configura las credenciales de Supabase y SMTP en el entorno de destino; no distribuyas tu .env real. Revisa los volúmenes de docker-compose.yml para conservar pedidos, ajustes y descargables.
+El repositorio incluye Dockerfile, docker-compose.yml y los lanzadores iniciar.bat, iniciar-dev.bat e iniciar.sh. Configura las credenciales de Supabase y Resend en el entorno de destino; no distribuyas tu .env real. Revisa los volúmenes de docker-compose.yml para conservar pedidos, ajustes y descargables.
 
 El comando npm.cmd run pack:portable genera la distribución en dist/, excluida de Git. Configura un .env propio al instalarla. Los scripts SQL de supabase/ deben estar disponibles para preparar el proyecto remoto.
 
@@ -186,3 +185,32 @@ Los pedidos y sus líneas se conservan juntos en orders.items_snapshot, evitando
 Los enlaces HTTPS de YouTube y Vimeo se reproducen dentro de Mis compras y del pago confirmado. También se admiten MP4/WebM HTTPS con reproductor nativo. Si el proveedor impide incrustar su video, debe corregirse en el proveedor. No alojes MP4 privados en el bucket público de portadas. Los videos externos no incorporan DRM.
 
 Pruebas: node --test tests/private-delivery.test.mjs. La prueba usa datos simulados y HTTP local; no envía correos ni modifica pagos reales.
+
+
+## Activación en Vercel y Resend
+
+1. En Resend agrega `cusesoft.net.pe` en Domains y copia exactamente los registros DNS indicados al proveedor que administra los DNS. Espera a que Resend muestre Verified. La conexión web en Vercel y la verificación de correo son pasos distintos.
+2. Crea una API key con permiso de envío para ese dominio. Guárdala directamente en Vercel; no la publiques ni la pegues en un chat.
+3. En Vercel → proyecto → Settings → Environment Variables, configura para Production:
+
+| Variable | Valor |
+| --- | --- |
+| APP_URL | https://cusesoft.net.pe |
+| RESEND_API_KEY | La clave privada creada en Resend |
+| MAIL_FROM | CuseSoft <no-reply@cusesoft.net.pe> |
+| MAIL_REPLY_TO | Opcional: un buzón que realmente uses para soporte |
+| NODE_ENV | production |
+| DEV_EXPOSE_OTP | false |
+| SESSION_SECRET | Mantener el secreto estable existente de al menos 32 caracteres |
+
+Conserva las variables existentes de Supabase, Google, pagos y administración. No hacen falta variables SMTP. Redespliega para aplicar el código y las variables. Usa claves de prueba separadas si habilitas correo en Preview.
+
+En producción, sin Resend configurado el envío falla explícitamente; no se guardan correos de prueba ni se muestran OTP. Una respuesta aceptada por Resend no confirma recepción en la bandeja: revisa su panel y realiza una prueba de acceso y una compra aprobada antes de dar el envío por validado.
+
+## SEO y publicación
+
+La portada genera canonical, Open Graph y datos estructurados Organization, WebSite e ItemList desde APP_URL. Las fichas tienen metadatos propios y Product/Offer con precio en PEN. No se publican valoraciones automáticas del catálogo como reseñas verificadas. El sitemap incluye únicamente productos activos y no inventa fechas de actualización. Las páginas inexistentes responden 404 y administración/API usan noindex.
+
+Después del despliegue comprueba `/robots.txt`, `/sitemap.xml` y una ficha `/producto/ID`. Verifica el dominio en Google Search Console, envía `https://cusesoft.net.pe/sitemap.xml` y valida una ficha en Rich Results Test. Estas acciones externas quedan pendientes; preparar metadatos no garantiza indexación ni posiciones.
+
+Referencias: https://resend.com/docs/api-reference/emails/send-email y https://developers.google.com/search/docs/appearance/structured-data/product-snippet

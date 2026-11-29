@@ -142,7 +142,7 @@ function otpView() {
   const isSignup = auth.mode === 'signup';
   const devHint = auth.devCode
     ? `<div class="dev-hint">
-        <span>Modo demo · no hay SMTP configurado<br><strong>${esc(auth.devCode)}</strong></span>
+        <span>Modo demo · no hay Resend configurado<br><strong>${esc(auth.devCode)}</strong></span>
         <button class="link-btn" type="button" data-fill-otp>Autocompletar</button>
       </div>`
     : '';

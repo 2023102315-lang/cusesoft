@@ -37,16 +37,12 @@ function readOrCreateSecret() {
 const port = Number(process.env.PORT) || 3000;
 const host = process.env.HOST || '127.0.0.1';
 
-const smtp = {
-  host: process.env.SMTP_HOST || '',
-  port: Number(process.env.SMTP_PORT) || 587,
-  secure: process.env.SMTP_SECURE === 'true',
-  user: process.env.SMTP_USER || '',
-  pass: process.env.SMTP_PASS || '',
-};
-const smtpConfigured = Boolean(smtp.host && smtp.user);
-
 const env = process.env.NODE_ENV || 'development';
+const isProduction = env === 'production' || process.env.VERCEL === '1';
+const resendApiKey = (process.env.RESEND_API_KEY || '').trim();
+const mailFrom = (process.env.MAIL_FROM || '').trim();
+const mailerConfigured = Boolean(resendApiKey && mailFrom);
+
 const adminPassword = process.env.ADMIN_PASSWORD || (env !== 'production' ? '123456789' : '');
 
 export const config = {
@@ -55,7 +51,7 @@ export const config = {
   env,
   appUrl: (process.env.APP_URL || `http://localhost:${port}`).replace(/\/+$/, ''),
   storeName: process.env.STORE_NAME || 'CuseSoft',
-  supportEmail: process.env.SUPPORT_EMAIL || 'soporte@cusesoft.com',
+  supportEmail: process.env.SUPPORT_EMAIL || 'soporte@cusesoft.net.pe',
   sessionSecret: readOrCreateSecret(),
   sessionTtlMs: 7 * 24 * 60 * 60 * 1000,
   otp: {
@@ -79,13 +75,12 @@ export const config = {
     // (por ejemplo "/assets/yape-qr.png"). Si queda vacío se genera un QR informativo.
     qrImage: process.env.YAPE_QR_IMAGE || '',
   },
-  smtp,
-  mailFrom: process.env.MAIL_FROM || `"${process.env.STORE_NAME || 'CuseSoft'}" <no-reply@cusesoft.local>`,
-  mailerConfigured: smtpConfigured,
-  // En modo desarrollo los correos se guardan en server/data/outbox y el OTP
-  // también se devuelve a la interfaz para poder probar el flujo sin SMTP.
-  devMode: !smtpConfigured,
-  exposeOtp: smtpConfigured ? process.env.DEV_EXPOSE_OTP === 'true' : process.env.DEV_EXPOSE_OTP !== 'false',
+  resendApiKey,
+  mailFrom: mailFrom || '"CuseSoft" <no-reply@cusesoft.local>',
+  mailReplyTo: (process.env.MAIL_REPLY_TO || '').trim(),
+  mailerConfigured,
+  devMode: !isProduction && !mailerConfigured,
+  exposeOtp: !isProduction && (!mailerConfigured ? process.env.DEV_EXPOSE_OTP !== 'false' : process.env.DEV_EXPOSE_OTP === 'true'),
   requireManualApproval: process.env.REQUIRE_MANUAL_APPROVAL === 'true',
   adminToken: process.env.ADMIN_TOKEN || '',
   adminUser: process.env.ADMIN_USER || 'admin@gmail.com',

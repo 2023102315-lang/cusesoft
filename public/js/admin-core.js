@@ -195,7 +195,7 @@ export function createAdminController({
     if (systemInfo) {
       const rows = [
         ['Tienda', system.storeName],
-        ['Modo de correo', system.mailerConfigured ? 'SMTP configurado' : `Local (Outbox: ${stats.outboxCount})`],
+        ['Modo de correo', system.mailerConfigured ? 'Resend configurado' : `Local (Outbox: ${stats.outboxCount})`],
         ['Aprobación manual', system.requireManualApproval ? 'Activada (requiere aprobar)' : 'Automática'],
         ['Yape receptor', `${system.yape.name} · ${system.yape.phone}`],
         ['Google Sign-In', system.googleEnabled ? 'Configurado' : 'Desactivado'],

@@ -32,7 +32,7 @@ router.get('/api/dev/outbox', (_req, res) => {
       <h1 style="margin:6px 0 0;font-size:22px;">Bandeja de correos de desarrollo</h1>
     </div>
     <div style="padding:18px 26px 8px;font-size:13px;color:#6b6385;line-height:1.6;">
-      No hay SMTP configurado, así que los correos se guardan aquí. En producción configura SMTP_* en <code>.env</code>.
+      No hay Resend configurado, así que los correos se guardan aquí. En producción configura RESEND_API_KEY y MAIL_FROM en <code>.env</code>.
     </div>
     <table style="width:100%;border-collapse:collapse;">${rows || `<tr><td style="padding:34px;text-align:center;color:#8b81a8;">Todavía no se envió ningún correo.</td></tr>`}</table>
     <div style="padding:18px 26px 24px;"><a href="/" style="color:#6d28d9;font-weight:700;text-decoration:none;">← Volver a la tienda</a></div>

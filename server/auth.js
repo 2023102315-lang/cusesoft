@@ -162,7 +162,7 @@ export async function requestOtp({ email, mode = 'login', name, lastName, birthY
     console.error('[auth] No se pudo enviar el OTP:', error);
     throw new HttpError(
       502,
-      'No pudimos enviar el correo con el código. Revisa la configuración SMTP e intenta de nuevo.',
+      'No pudimos enviar el correo con el código. Revisa la configuración de Resend e intenta de nuevo.',
       'EMAIL_FAILED',
     );
   }
