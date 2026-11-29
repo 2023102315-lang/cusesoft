@@ -35,6 +35,8 @@ async function request(path, { method = 'GET', body } = {}) {
 }
 
 export const api = {
+  requestPasswordSetup: () => request('/auth/password/setup/request', { method: 'POST', body: {} }),
+  verifyPasswordSetup: payload => request('/auth/password/setup/verify', { method: 'POST', body: payload }),
   verifyRegistration: payload => request('/auth/register/verify', { method: 'POST', body: payload }),
   resendRegistration: payload => request('/auth/register/resend', { method: 'POST', body: payload }),
   requestPasswordReset: payload => request('/auth/password/request', { method: 'POST', body: payload }),

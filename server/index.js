@@ -1,4 +1,4 @@
-import { beginSignup, resendSignup, beginPasswordReset, finishEmailChallenge } from './email-auth.js';
+import { beginSignup, resendSignup, beginPasswordReset, beginPasswordSetup, finishEmailChallenge } from './email-auth.js';
 import { buildHomeSeo } from './seo/seo.js';
 import express from 'express';
 import createDeliveryRoutes from './routes/delivery.js';
@@ -208,6 +208,15 @@ app.post('/api/auth/register/verify', otpVerifyLimiter, async (req, res) => {
   const user = await finishEmailChallenge({ ...req.body, purpose: 'signup' });
   startSession(res, user);
   res.status(201).json({ user: publicUser(user) });
+});
+app.post('/api/auth/password/setup/request', requireAuth, otpRequestLimiter, async (req, res) => {
+  res.json(await beginPasswordSetup(req.user));
+});
+app.post('/api/auth/password/setup/verify', requireAuth, otpVerifyLimiter, async (req, res) => {
+  const user = await finishEmailChallenge({ ...req.body, email: req.user.email, purpose: 'reset', actor: req.user, setupOnly: true });
+  if (!user) throw new HttpError(400, 'Solicita un código desde tu perfil.');
+  startSession(res, user);
+  res.json({ user: publicUser(user) });
 });
 app.post('/api/auth/password/request', otpRequestLimiter, async (req, res) => {
   res.json({ ok: true, ...await beginPasswordReset(req.body || {}) });

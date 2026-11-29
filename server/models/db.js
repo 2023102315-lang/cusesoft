@@ -96,6 +96,7 @@ export function publicUser(user) {
     birthYear: user.birthYear ?? null,
     avatar: user.avatar || null,
     provider: user.provider,
+    hasPassword: Boolean(user.passwordHash),
     isAdmin: isAdminUser(user),
     createdAt: user.createdAt,
   };

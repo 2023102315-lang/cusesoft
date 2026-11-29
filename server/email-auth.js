@@ -40,7 +40,7 @@ async function issue(email, purpose, profile) {
   });
   if (!rows?.length) throw new HttpError(409, 'Ya se solicitó otro código. Intenta de nuevo.', 'OTP_REPLACED');
   try {
-    await sendMail({ to: email, ...otpEmail({ code, purpose }), meta: { kind: purpose } });
+    await sendMail({ to: email, ...otpEmail({ code, purpose: profile?.setup ? 'password' : purpose }), meta: { kind: purpose } });
   } catch {
     await deliveryRequest(table, { method: 'PATCH', query: { id: `eq.${row.id}` }, body: { consumed: true, profile: null }, headers: representation });
     throw new HttpError(502, 'No pudimos enviar el código por correo. Intenta de nuevo.', 'EMAIL_FAILED');
@@ -69,12 +69,21 @@ export async function beginPasswordReset({ email }) {
   return issue(email, 'reset', { userId: user.id, passwordFingerprint: crypto.createHash('sha256').update(user.passwordHash).digest('hex') });
 }
 
-export async function finishEmailChallenge({ email, challengeId, code, purpose, password }) {
+export async function beginPasswordSetup(actor) {
+  const user = actor && await findRemoteUser('id', actor.id);
+  if (!user) throw new HttpError(401, 'Inicia sesión para agregar una contraseña.');
+  if (user.passwordHash) throw new HttpError(409, 'Tu cuenta ya tiene contraseña. Usa la recuperación si la olvidaste.');
+  return issue(user.email, 'reset', { userId: user.id, setup: true });
+}
+
+export async function finishEmailChallenge({ email, challengeId, code, purpose, password, actor, setupOnly = false }) {
   email = emailValue(email);
   if (!/^[a-f0-9-]{36}$/i.test(String(challengeId)) || !/^\d{6}$/.test(String(code))) throw invalid();
   if (purpose === 'reset' && (typeof password !== 'string' || password.length < 6 || password.length > 128)) throw new HttpError(400, 'La contraseña debe tener entre 6 y 128 caracteres.', 'INVALID_PASSWORD');
   const [row] = await deliveryRequest(table, { query: { id: `eq.${challengeId}`, email: `eq.${email}`, purpose: `eq.${purpose}`, limit: '1' } });
   if (!row || row.consumed || Number(row.expires_at) <= Date.now() || row.attempts >= config.otp.maxAttempts) throw invalid();
+  if (setupOnly && !row.profile?.setup) throw invalid();
+  if (row.profile?.setup && actor?.id !== row.profile.userId) throw invalid();
   const correct = row.code_hash === hashOtp(email, String(code));
   const claimed = await deliveryRequest(table, {
     method: 'PATCH', query: { id: `eq.${row.id}`, attempts: `eq.${row.attempts}`, consumed: 'eq.false' },
@@ -86,6 +95,10 @@ export async function finishEmailChallenge({ email, challengeId, code, purpose, 
     return cacheUser(await createRemoteUser(row.profile));
   }
   const user = await findRemoteUser('email', email);
+  if (row.profile?.setup) {
+    if (!user || user.id !== actor.id || user.passwordHash) throw invalid();
+    return cacheUser(await patchRemoteUser(user.id, { password_hash: hashPassword(password) }));
+  }
   if (!user?.passwordHash || user.id !== row.profile?.userId || crypto.createHash('sha256').update(user.passwordHash).digest('hex') !== row.profile.passwordFingerprint) throw invalid();
   await patchRemoteUser(user.id, { password_hash: hashPassword(password) });
   return null;

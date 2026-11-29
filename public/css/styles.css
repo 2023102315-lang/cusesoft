@@ -2887,6 +2887,13 @@ select.input {
   gap: 10px;
 }
 
+.profile-password { margin: 20px 0; padding: 20px; border: 1px solid var(--border); border-radius: 16px; background: var(--glass-2); }
+.profile-password h3 { font-size: 16px; }
+.profile-password > p { margin: 10px 0 16px; font-size: 13px; color: var(--muted); line-height: 1.6; }
+.profile-password .form { margin-top: 16px; }
+.profile-password > .link-btn { margin-top: 12px; }
+.profile-password .form-error[hidden] { display: none; }
+
 .order-card {
   padding: 14px 16px;
   border-radius: 14px;

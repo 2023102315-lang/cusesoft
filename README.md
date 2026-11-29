@@ -227,3 +227,8 @@ Antes de desplegar este flujo, ejecuta `supabase/migrations/20261129_email_chall
 - Los usuarios ya registrados se conservan. La verificación obligatoria se aplica a los registros nuevos.
 
 Después de aplicar SQL y desplegar, prueba con un correo tuyo: registro → código → acceso; cerrar sesión → Olvidé mi contraseña → código y nueva contraseña → acceso. Comprueba en Resend la entrega de ambos mensajes. Las pruebas automatizadas usan un proveedor simulado y no envían correos reales.
+
+
+### Agregar contraseña a una cuenta de Google
+
+En Mi cuenta, las cuentas sin contraseña muestran Enviar código para crear contraseña. Se requiere una sesión válida, un código enviado al correo de esa misma cuenta y una contraseña confirmada. Se reutiliza email_challenges; no se necesita una migración adicional. El correo del destinatario se toma de la sesión, no del formulario. El código no permite cambiar la contraseña de otra cuenta ni puede usarse desde la recuperación anónima. Después de guardar se renueva la sesión y se conserva el proveedor Google, el rol y el ID de usuario. Una cuenta que ya tiene contraseña usa la recuperación para restablecerla.

@@ -10,7 +10,7 @@ config.resendApiKey = 're_test';
 config.mailFrom = 'mail@example.test';
 config.exposeOtp = false;
 config.otp.resendMs = 0;
-const { beginSignup, resendSignup, beginPasswordReset, finishEmailChallenge } = await import('../server/email-auth.js');
+const { beginSignup, resendSignup, beginPasswordReset, beginPasswordSetup, finishEmailChallenge } = await import('../server/email-auth.js');
 const { loginWithPassword, startSession, currentUser } = await import('../server/auth.js');
 
 test('verified signup and password recovery, expiry, attempts, replay, and revoked sessions', async () => {
@@ -82,5 +82,17 @@ test('verified signup and password recovery, expiry, attempts, replay, and revok
     users.push({ id: 'google-user', email: 'google@example.test', provider: 'google' });
     await beginPasswordReset({ email: 'google@example.test' });
     assert.equal(mailCount, before, 'Unknown and Google-only accounts do not receive resets');
+    await assert.rejects(beginPasswordSetup(null));
+    const setup = await beginPasswordSetup({ id: 'google-user' });
+    const setupCode = lastCode;
+    const setupPayload = { ...setup, code: setupCode, purpose: 'reset', password: 'google-alternative-password', setupOnly: true };
+    await assert.rejects(finishEmailChallenge(setupPayload), 'Setup requires an authenticated session');
+    await assert.rejects(finishEmailChallenge({ ...setupPayload, actor: { id: user.id } }), 'Setup belongs to the signed-in account');
+    const linked = await finishEmailChallenge({ ...setupPayload, actor: { id: 'google-user' } });
+    assert.equal(linked.provider, 'google');
+    assert.equal(linked.id, 'google-user');
+    await loginWithPassword({ email: 'google@example.test', password: 'google-alternative-password' });
+    await assert.rejects(beginPasswordSetup({ id: 'google-user' }), 'Cannot overwrite an existing password through setup');
+    await assert.rejects(finishEmailChallenge({ ...setupPayload, actor: { id: 'google-user' } }), 'Setup code cannot be reused');
   } finally { globalThis.fetch = originalFetch; }
 });

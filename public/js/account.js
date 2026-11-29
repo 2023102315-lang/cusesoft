@@ -20,6 +20,8 @@ const account = {
   error: '',
   busy: false,
   requestId: 0,
+  passwordChallenge: null,
+  passwordBusy: false,
 };
 
 function avatarMarkup(user, size = '') {
@@ -80,7 +82,7 @@ function orderCard(order) {
 
 function profileView() {
   const user = state.user;
-  const provider = user.provider === 'google' ? 'Google' : 'Correo + OTP';
+  const provider = user.provider === 'google' ? (user.hasPassword ? 'Google y contraseña' : 'Google') : (user.hasPassword ? 'Correo y contraseña' : 'Código por correo');
   return `
     <div class="account-head">
       ${avatarMarkup(user, 'avatar-lg')}
@@ -115,8 +117,44 @@ function profileView() {
       </div>
     </div>
 
+    ${passwordSettings()}
     <button class="btn btn-primary btn-block" type="button" data-view="purchases">Ver mis compras y pedidos</button>
   `;
+}
+
+function passwordSettings() {
+  if (state.user.hasPassword) return `<section class="profile-password"><h3>Contraseña de CuseSoft</h3><p>Ya puedes ingresar con tu correo y contraseña${state.user.provider === 'google' ? ' o continuar con Google' : ''}. Si la olvidas, usa la recuperación desde el inicio de sesión.</p></section>`;
+  const challenge = account.passwordChallenge;
+  return `<section class="profile-password"><h3>Agrega una contraseña de CuseSoft</h3><p>Podrás ingresar con tu correo y contraseña. El acceso por Google seguirá disponible.</p>
+    ${challenge ? `<form class="form" id="passwordSetupForm"><label class="field" for="setupCode">Código enviado a ${esc(state.user.email)}</label><input class="input" id="setupCode" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required><label class="field" for="setupPassword">Nueva contraseña</label><input class="input" id="setupPassword" type="password" autocomplete="new-password" minlength="6" maxlength="128" required><label class="field" for="setupConfirm">Repite la contraseña</label><input class="input" id="setupConfirm" type="password" autocomplete="new-password" minlength="6" maxlength="128" required><button class="btn btn-primary" type="submit">Verificar y guardar contraseña</button></form><button class="link-btn" type="button" data-password-code>Reenviar código</button>` : `<button class="btn btn-ghost" type="button" data-password-code>Enviar código para crear contraseña</button>`}
+    <p class="form-error" id="passwordSetupError" role="alert" hidden></p></section>`;
+}
+
+async function passwordAction(form = null) {
+  if (account.passwordBusy) return;
+  account.passwordBusy = true;
+  const button = form ? form.querySelector('button[type="submit"]') : $('#accountModalBody [data-password-code]');
+  if (button) button.disabled = true;
+  const errorBox = $('#passwordSetupError');
+  if (errorBox) errorBox.hidden = true;
+  try {
+    if (form) {
+      const password = $('#setupPassword').value;
+      if (password !== $('#setupConfirm').value || password.length < 6) throw new Error('Las contraseñas deben coincidir y tener al menos 6 caracteres.');
+      const result = await api.verifyPasswordSetup({ challengeId: account.passwordChallenge.challengeId, code: $('#setupCode').value.trim(), password });
+      account.passwordChallenge = null;
+      setUser(result.user); render(); toast('Contraseña guardada. También puedes seguir usando Google.', 'success');
+    } else {
+      account.passwordChallenge = await api.requestPasswordSetup();
+      render(); $('#setupCode')?.focus();
+      toast('Te enviamos un código a tu correo.', 'success');
+    }
+  } catch (error) {
+    if (errorBox) { errorBox.hidden = false; errorBox.textContent = error.message; }
+  } finally {
+    account.passwordBusy = false;
+    if (button) button.disabled = false;
+  }
 }
 
 function ordersView() {
@@ -252,6 +290,7 @@ export function initAccount() {
   });
   subscribe((event) => {
     if (event !== 'user') return;
+    account.passwordChallenge = null;
     account.requestId++;
     account.loading = false;
     account.error = '';
@@ -262,6 +301,7 @@ export function initAccount() {
 
   document.addEventListener('click', (event) => {
     if (!event.target.closest('#accountModalBody, #purchasesBody')) return;
+    if (event.target.closest('[data-password-code]')) { passwordAction(); return; }
     if (event.target.closest('[data-logout]')) {
       logout();
       return;
@@ -278,6 +318,7 @@ export function initAccount() {
   });
 
   body.addEventListener('submit', (event) => {
+    if (event.target.id === 'passwordSetupForm') { event.preventDefault(); passwordAction(event.target); return; }
     if (event.target.id === 'birthYearForm') {
       event.preventDefault();
       saveBirthYear(event.target);
