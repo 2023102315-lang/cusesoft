@@ -3024,6 +3024,7 @@ select.input {
 
 .purchases-view { min-height: 65dvh; }
 #purchasesView[hidden], #storeView[hidden], #adminView[hidden] { display: none; }
+[data-view="purchases"][hidden] { display: none !important; }
 @media (max-width: 520px) {
   .purchase-resource { grid-template-columns: minmax(0, 1fr); }
   .purchase-resource > .btn {

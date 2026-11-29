@@ -21,9 +21,13 @@ import {
 const SESSION_COOKIE = 'cs_session';
 const googleClient = config.googleClientId ? new OAuth2Client(config.googleClientId) : null;
 
+function passwordVersion(user) {
+  return crypto.createHash('sha256').update(user.passwordHash || '').digest('hex');
+}
+
 export function startSession(res, user) {
   const token = signPayload(
-    { uid: user.id, exp: Date.now() + config.sessionTtlMs },
+    { uid: user.id, pw: passwordVersion(user), exp: Date.now() + config.sessionTtlMs },
     config.sessionSecret,
   );
   res.cookie(SESSION_COOKIE, token, {
@@ -45,6 +49,7 @@ export async function currentUser(req) {
   const payload = verifyPayload(token, config.sessionSecret);
   if (!payload) return null;
   const user = await findRemoteUser('id', payload.uid);
+  if (user?.passwordHash && payload.pw !== passwordVersion(user)) return null;
   return user ? cacheUser(user) : null;
 }
 
@@ -308,13 +313,13 @@ export async function updateBirthYear(user, birthYear) {
   return cacheUser(await patchRemoteUser(user.id, { birth_year: year }));
 }
 
-function hashPassword(password) {
+export function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
   const hash = crypto.scryptSync(String(password), salt, 64).toString('hex');
   return `${salt}:${hash}`;
 }
 
-function verifyPassword(password, stored) {
+export function verifyPassword(password, stored) {
   const [salt, key] = String(stored || '').split(':');
   if (!salt || !key) return false;
   const derived = crypto.scryptSync(String(password || ''), salt, 64);
@@ -323,7 +328,7 @@ function verifyPassword(password, stored) {
   return crypto.timingSafeEqual(derived, expected);
 }
 
-export async function registerWithPassword({ email, password, name, lastName, birthYear }) {
+export async function preparePasswordRegistration({ email, password, name, lastName, birthYear }) {
   const normalized = normalizeEmail(email);
   if (!isValidEmail(normalized)) {
     throw new HttpError(400, 'Ingresa un correo electrónico válido.', 'INVALID_EMAIL');
@@ -362,7 +367,13 @@ export async function registerWithPassword({ email, password, name, lastName, bi
     passwordHash: hashPassword(rawPassword),
     createdAt: new Date().toISOString(),
   };
-  return cacheUser(await createRemoteUser(user));
+  return user;
+}
+
+export async function registerWithPassword(input) {
+  // All password registrations must pass email verification first.
+  const { beginSignup } = await import('./email-auth.js');
+  return beginSignup(input);
 }
 
 export async function loginWithPassword({ email, password }) {

@@ -214,3 +214,16 @@ La portada genera canonical, Open Graph y datos estructurados Organization, WebS
 Después del despliegue comprueba `/robots.txt`, `/sitemap.xml` y una ficha `/producto/ID`. Verifica el dominio en Google Search Console, envía `https://cusesoft.net.pe/sitemap.xml` y valida una ficha en Rich Results Test. Estas acciones externas quedan pendientes; preparar metadatos no garantiza indexación ni posiciones.
 
 Referencias: https://resend.com/docs/api-reference/emails/send-email y https://developers.google.com/search/docs/appearance/structured-data/product-snippet
+
+
+## Verificación de registro y recuperación de contraseña
+
+Antes de desplegar este flujo, ejecuta `supabase/migrations/20261129_email_challenges.sql` en Supabase → SQL Editor. La tabla es privada y solo la clave de servidor puede leerla. Los códigos y las contraseñas se almacenan como hashes; el navegador nunca recibe los datos de registro pendientes. No se usa Supabase Auth ni su pantalla de plantillas: los correos salen por Resend.
+
+- Crear cuenta con contraseña devuelve un desafío; no crea el usuario ni inicia sesión hasta verificar el código recibido por correo.
+- Los códigos duran OTP_TTL_MINUTES (10 por defecto), tienen límite de intentos y solicitudes, y quedan guardados en Supabase para funcionar entre instancias de Vercel. Reenviar invalida el código anterior.
+- Olvidé mi contraseña envía un código únicamente a cuentas que ya tienen contraseña. La respuesta no revela si una cuenta existe. Las cuentas que usan solo Google deben continuar con Google.
+- Tras recuperar la contraseña se debe iniciar sesión de nuevo. La contraseña anterior y las sesiones anteriores de esa cuenta dejan de funcionar. Las sesiones de cuentas con contraseña emitidas antes de este despliegue también requerirán iniciar sesión otra vez.
+- Los usuarios ya registrados se conservan. La verificación obligatoria se aplica a los registros nuevos.
+
+Después de aplicar SQL y desplegar, prueba con un correo tuyo: registro → código → acceso; cerrar sesión → Olvidé mi contraseña → código y nueva contraseña → acceso. Comprueba en Resend la entrega de ambos mensajes. Las pruebas automatizadas usan un proveedor simulado y no envían correos reales.

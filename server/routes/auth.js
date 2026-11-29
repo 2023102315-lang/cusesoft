@@ -11,11 +11,26 @@ import {
 } from '../controllers/authController.js';
 import { requireAuth } from '../middlewares/auth.js';
 import { otpRequestLimiter, otpVerifyLimiter } from '../middlewares/rateLimit.js';
+import { resendSignup, beginPasswordReset, finishEmailChallenge } from '../email-auth.js';
+import { startSession, endSession } from '../auth.js';
+import { publicUser } from '../models/db.js';
 
 const router = Router();
 
 router.get('/api/auth/me', getMe);
-router.post('/api/auth/register', otpVerifyLimiter, register);
+router.post('/api/auth/register', otpRequestLimiter, register);
+router.post('/api/auth/register/resend', otpRequestLimiter, async (req, res) => res.json(await resendSignup(req.body || {})));
+router.post('/api/auth/register/verify', otpVerifyLimiter, async (req, res) => {
+  const user = await finishEmailChallenge({ ...req.body, purpose: 'signup' });
+  startSession(res, user);
+  res.status(201).json({ user: publicUser(user) });
+});
+router.post('/api/auth/password/request', otpRequestLimiter, async (req, res) => res.json({ ok: true, ...await beginPasswordReset(req.body || {}) }));
+router.post('/api/auth/password/reset', otpVerifyLimiter, async (req, res) => {
+  await finishEmailChallenge({ ...req.body, purpose: 'reset' });
+  endSession(res);
+  res.json({ ok: true });
+});
 router.post('/api/auth/login', otpVerifyLimiter, login);
 router.post('/api/auth/otp/request', otpRequestLimiter, requestOtpCode);
 router.post('/api/auth/otp/verify', otpVerifyLimiter, verifyOtpCode);

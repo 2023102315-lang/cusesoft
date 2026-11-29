@@ -83,7 +83,7 @@ const controller = createAdminController({
 
 export function setView(view) {
   const isAdmin = Boolean(state.user?.isAdmin);
-  const next = view === 'purchases' ? 'purchases' : view === 'admin' && isAdmin ? 'admin' : 'store';
+  const next = view === 'purchases' && state.user ? 'purchases' : view === 'admin' && isAdmin ? 'admin' : 'store';
   currentView = next;
 
   const storeView = $('#storeView');
@@ -109,6 +109,10 @@ export function setView(view) {
 
 function syncAdminAccess() {
   const isAdmin = Boolean(state.user?.isAdmin);
+  document.querySelectorAll('[data-view="purchases"]').forEach((element) => {
+    element.hidden = !state.user;
+  });
+  if (!state.user && currentView === 'purchases') setView('store');
   const navBtn = $('#navAdminBtn');
   if (navBtn) navBtn.hidden = !isAdmin;
 

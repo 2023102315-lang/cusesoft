@@ -37,8 +37,9 @@ function layout({ preheader, heading, body }) {
 
 export function otpEmail({ code, purpose }) {
   const isSignup = purpose === 'signup';
-  const heading = isSignup ? 'Confirma tu correo' : 'Tu código de acceso';
-  const intro = isSignup
+  const isReset = purpose === 'reset';
+  const heading = isReset ? 'Restablece tu contraseña' : isSignup ? 'Confirma tu correo' : 'Tu código de acceso';
+  const intro = isReset ? 'Usa este código para cambiar tu contraseña. Si no lo solicitaste, ignora este mensaje.' : isSignup
     ? 'Estás a un paso de crear tu cuenta en la tienda. Usa este código para verificar tu correo electrónico.'
     : 'Usa este código para iniciar sesión en tu cuenta.';
   const html = layout({
@@ -53,7 +54,7 @@ export function otpEmail({ code, purpose }) {
       <p style="margin:0;font-size:13px;line-height:1.7;color:#8b81a8;">Si no solicitaste este código, ignora este correo. Nadie podrá acceder a tu cuenta sin él.</p>`,
   });
   return {
-    subject: isSignup ? `Verifica tu correo · ${brand}` : `Tu código de acceso · ${brand}`,
+    subject: isReset ? `Recupera tu contraseña · ${brand}` : isSignup ? `Verifica tu correo · ${brand}` : `Tu código de acceso · ${brand}`,
     html,
     text: `${heading}\n\nTu código es: ${code}\nVence en ${Math.round(config.otp.ttlMs / 60000)} minutos.\n\n${brand}`,
   };

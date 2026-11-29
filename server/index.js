@@ -1,3 +1,4 @@
+import { beginSignup, resendSignup, beginPasswordReset, finishEmailChallenge } from './email-auth.js';
 import { buildHomeSeo } from './seo/seo.js';
 import express from 'express';
 import createDeliveryRoutes from './routes/delivery.js';
@@ -12,7 +13,6 @@ import {
   loginWithGoogle,
   loginWithPassword,
   me,
-  registerWithPassword,
   requestOtp,
   requireAuth,
   startSession,
@@ -198,16 +198,24 @@ app.get('/api/products', (_req, res) => {
 
 app.get('/api/auth/me', me);
 
-app.post('/api/auth/register', otpVerifyLimiter, async (req, res) => {
-  const user = await registerWithPassword({
-    email: req.body?.email,
-    password: req.body?.password,
-    name: req.body?.name,
-    lastName: req.body?.lastName,
-    birthYear: req.body?.birthYear,
-  });
+app.post('/api/auth/register', otpRequestLimiter, async (req, res) => {
+  res.status(202).json({ verificationRequired: true, ...await beginSignup(req.body || {}) });
+});
+app.post('/api/auth/register/resend', otpRequestLimiter, async (req, res) => {
+  res.json(await resendSignup(req.body || {}));
+});
+app.post('/api/auth/register/verify', otpVerifyLimiter, async (req, res) => {
+  const user = await finishEmailChallenge({ ...req.body, purpose: 'signup' });
   startSession(res, user);
   res.status(201).json({ user: publicUser(user) });
+});
+app.post('/api/auth/password/request', otpRequestLimiter, async (req, res) => {
+  res.json({ ok: true, ...await beginPasswordReset(req.body || {}) });
+});
+app.post('/api/auth/password/reset', otpVerifyLimiter, async (req, res) => {
+  await finishEmailChallenge({ ...req.body, purpose: 'reset' });
+  endSession(res);
+  res.json({ ok: true });
 });
 
 app.post('/api/auth/login', otpVerifyLimiter, async (req, res) => {
@@ -406,13 +414,6 @@ app.get('/api/admin/overview', requireAdmin, async (_req, res) => {
       level: 'warning',
       message: `Hay ${productsMissingFile} ${productsMissingFile === 1 ? 'producto activo sin archivo' : 'productos activos sin archivo'} asociados.`,
       tab: 'products',
-    });
-  }
-  if (config.adminDefaultCredentialsActive) {
-    alerts.push({
-      level: 'info',
-      message: 'Las credenciales de admin por defecto están activas. Define ADMIN_PASSWORD segura antes de pasar a producción.',
-      tab: 'settings',
     });
   }
 

@@ -139,11 +139,6 @@ $$('[data-login-mode]').forEach((btn) => {
   btn.addEventListener('click', () => setLoginMode(btn.dataset.loginMode));
 });
 
-$('#fillDevCredsBtn')?.addEventListener('click', () => {
-  $('#adminUsername').value = authState.config?.adminDefaultUser || 'admin@gmail.com';
-  $('#adminPassword').value = '123456789';
-});
-
 $('#loginForm').addEventListener('submit', async (event) => {
   event.preventDefault();
   const submitBtn = $('#loginSubmitBtn');
@@ -237,10 +232,7 @@ async function init() {
       const link = $('#devOutboxLink');
       if (link) link.hidden = true;
     }
-    if (config.adminDefaultCredentialsActive) {
-      $('#devUserCode').textContent = config.adminDefaultUser || 'admin@gmail.com';
-      $('#devCredsHint').hidden = false;
-    }
+
   } catch {
     // ignore
   }

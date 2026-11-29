@@ -13,20 +13,19 @@ import { publicUser } from '../models/db.js';
 
 export const getMe = me;
 
-export function register(req, res) {
-  const user = registerWithPassword({
+export async function register(req, res) {
+  const result = await registerWithPassword({
     email: req.body?.email,
     password: req.body?.password,
     name: req.body?.name,
     lastName: req.body?.lastName,
     birthYear: req.body?.birthYear,
   });
-  startSession(res, user);
-  res.status(201).json({ user: publicUser(user) });
+  res.status(202).json({ verificationRequired: true, ...result });
 }
 
-export function login(req, res) {
-  const user = loginWithPassword({
+export async function login(req, res) {
+  const user = await loginWithPassword({
     email: req.body?.email,
     password: req.body?.password,
   });

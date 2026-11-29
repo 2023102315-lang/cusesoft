@@ -37,13 +37,14 @@ function readOrCreateSecret() {
 const port = Number(process.env.PORT) || 3000;
 const host = process.env.HOST || '127.0.0.1';
 
-const env = process.env.NODE_ENV || 'development';
-const isProduction = env === 'production' || process.env.VERCEL === '1';
+const isProduction = process.env.NODE_ENV === 'production' || process.env.VERCEL === '1';
+const env = isProduction ? 'production' : (process.env.NODE_ENV || 'development');
 const resendApiKey = (process.env.RESEND_API_KEY || '').trim();
 const mailFrom = (process.env.MAIL_FROM || '').trim();
 const mailerConfigured = Boolean(resendApiKey && mailFrom);
 
-const adminPassword = process.env.ADMIN_PASSWORD || (env !== 'production' ? '123456789' : '');
+// Optional legacy password login; Google administrators use their stored role.
+const adminPassword = process.env.ADMIN_PASSWORD || '';
 
 export const config = {
   port,
@@ -83,8 +84,7 @@ export const config = {
   exposeOtp: !isProduction && (!mailerConfigured ? process.env.DEV_EXPOSE_OTP !== 'false' : process.env.DEV_EXPOSE_OTP === 'true'),
   requireManualApproval: process.env.REQUIRE_MANUAL_APPROVAL === 'true',
   adminToken: process.env.ADMIN_TOKEN || '',
-  adminUser: process.env.ADMIN_USER || 'admin@gmail.com',
+  adminUser: process.env.ADMIN_USER || '',
   adminPassword,
-  adminDefaultCredentialsActive:
-    env !== 'production' && (!process.env.ADMIN_PASSWORD || process.env.ADMIN_PASSWORD === '123456789'),
+  adminDefaultCredentialsActive: false,
 };

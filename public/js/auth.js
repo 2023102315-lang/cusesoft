@@ -3,6 +3,7 @@ import { setUser, state } from './state.js';
 import { $, closeModal, esc, icons, loadScript, openModal, toast } from './ui.js';
 
 const auth = {
+  challengeId: '',
   tab: 'login',
   step: 'form',
   mode: 'login',
@@ -134,6 +135,7 @@ function formView() {
         ${isSignup ? 'Crear cuenta' : 'Iniciar sesión'}
       </button>
     </form>
+    ${!isSignup ? '<button class="link-btn" type="button" data-forgot-password>Olvidé mi contraseña</button>' : ''}
     <p class="form-note">Al continuar aceptas nuestros términos y la política de privacidad. Nunca te pediremos tu contraseña de Yape.</p>
   `;
 }
@@ -155,7 +157,7 @@ function otpView() {
     <div class="auth-header otp-head">
       <span class="eyebrow">Verificación</span>
       <h2 id="authModalTitle">Revisa tu correo</h2>
-      <p>Enviamos un código de 6 dígitos a</p>
+      <p>${auth.mode === 'reset' ? 'Si el correo tiene una cuenta con contraseña, recibirás un código. Si te registraste con Google, continúa con Google.' : 'Enviamos un código de 6 dígitos a'}</p>
       <span class="mail-pill">${icons.mail} ${esc(auth.email)}</span>
     </div>
 
@@ -163,9 +165,10 @@ function otpView() {
 
     <form class="form" id="otpForm" novalidate>
       <div class="otp-inputs" id="otpInputs" role="group" aria-label="Código de verificación de 6 dígitos">${inputs}</div>
+      ${auth.mode === 'reset' ? `<label class="field" for="resetPassword">Nueva contraseña</label><input class="input" id="resetPassword" type="password" autocomplete="new-password" minlength="6" maxlength="128" placeholder="Mínimo 6 caracteres" required><label class="field" for="resetPasswordConfirm">Repite la nueva contraseña</label><input class="input" id="resetPasswordConfirm" type="password" autocomplete="new-password" minlength="6" maxlength="128" required>` : ''}
       ${authErrorBox()}
       <button class="btn btn-primary btn-block" type="submit" id="otpSubmit">
-        ${isSignup ? 'Verificar y crear cuenta' : 'Verificar y entrar'}
+        ${auth.mode === 'reset' ? 'Guardar nueva contraseña' : isSignup ? 'Verificar y crear cuenta' : 'Verificar y entrar'}
       </button>
     </form>
 
@@ -176,11 +179,29 @@ function otpView() {
   `;
 }
 
+function resetRequestView() {
+  return `<div class="auth-header"><h2 id="authModalTitle">Recuperar contraseña</h2><p>Te enviaremos un código para elegir una nueva contraseña.</p></div><form class="form" id="resetRequestForm"><label class="field" for="resetEmail">Correo electrónico</label><input class="input" id="resetEmail" type="email" autocomplete="email" value="${esc(auth.email)}" required>${authErrorBox()}<button class="btn btn-primary" id="resetRequestBtn" type="submit">Enviar código</button></form><button class="link-btn" type="button" data-auth-back>Volver al inicio de sesión</button>`;
+}
+
+async function requestReset() {
+  if (auth.busy) return;
+  auth.email = $('#resetEmail').value.trim();
+  const button = $('#resetRequestBtn');
+  setBusy(button, true, 'Enviando...');
+  try {
+    const result = await api.requestPasswordReset({ email: auth.email });
+    auth.mode = 'reset'; auth.step = 'otp'; auth.challengeId = result.challengeId;
+    auth.devCode = result.devCode || ''; auth.error = '';
+    render(); startResendTimer(Math.ceil((result.resendAt - Date.now()) / 1000));
+  } catch (error) { showError(error.message); }
+  finally { setBusy(button, false, ''); }
+}
+
 function render() {
   const body = $('#authModalBody');
   if (!body) return;
   stopTimer();
-  body.innerHTML = auth.step === 'otp' ? otpView() : formView();
+  body.innerHTML = auth.step === 'otp' ? otpView() : auth.step === 'resetRequest' ? resetRequestView() : formView();
 
   if (auth.step === 'otp') {
     bindOtpInputs();
@@ -276,7 +297,11 @@ async function submitForm() {
         });
     auth.password = '';
     auth.confirmPassword = '';
-    completeLogin(result.user);
+    if (signup) {
+      auth.mode = 'signup'; auth.step = 'otp'; auth.challengeId = result.challengeId;
+      auth.devCode = result.devCode || ''; render();
+      startResendTimer(Math.ceil((result.resendAt - Date.now()) / 1000));
+    } else completeLogin(result.user);
   } catch (error) {
     if (error.code === 'ACCOUNT_EXISTS') {
       auth.tab = 'login';
@@ -357,8 +382,17 @@ async function submitOtp() {
   auth.error = '';
 
   try {
-    const result = await api.verifyOtp({ email: auth.email, code });
-    completeLogin(result.user);
+    const payload = { email: auth.email, code, challengeId: auth.challengeId };
+    if (auth.mode === 'reset') {
+      const password = $('#resetPassword').value;
+      if (password.length < 6 || password !== $('#resetPasswordConfirm').value) throw new Error('Las contraseñas deben coincidir y tener al menos 6 caracteres.');
+      await api.resetPassword({ ...payload, password });
+      auth.step = 'form'; auth.tab = 'login'; auth.error = ''; auth.devCode = ''; auth.challengeId = '';
+      render(); toast('Contraseña actualizada. Inicia sesión con tu nueva contraseña.', 'success');
+    } else {
+      const result = auth.mode === 'signup' ? await api.verifyRegistration(payload) : await api.verifyOtp(payload);
+      completeLogin(result.user);
+    }
   } catch (error) {
     showError(error.message);
     if (['OTP_WRONG', 'OTP_FORMAT'].includes(error.code)) {
@@ -407,13 +441,11 @@ async function resendCode() {
   const wrap = $('#resendWrap');
   if (wrap) wrap.textContent = 'Reenviando...';
   try {
-    const result = await api.requestOtp({
-      mode: auth.mode,
-      email: auth.email,
-      ...(auth.mode === 'signup'
-        ? { name: auth.name, lastName: auth.lastName, birthYear: auth.birthYear }
-        : {}),
-    });
+    const result = auth.mode === 'signup'
+      ? await api.resendRegistration({ email: auth.email, challengeId: auth.challengeId })
+      : auth.mode === 'reset' ? await api.requestPasswordReset({ email: auth.email })
+      : await api.requestOtp({ mode: auth.mode, email: auth.email });
+    auth.challengeId = result.challengeId || '';
     auth.devCode = result.devCode || '';
     auth.error = '';
     render();
@@ -541,6 +573,9 @@ export function initAuth() {
   if (!body) return;
 
   body.addEventListener('click', (event) => {
+    if (event.target.closest('[data-forgot-password]')) {
+      currentFormValues(); auth.password = ''; auth.confirmPassword = ''; auth.error = ''; auth.step = 'resetRequest'; render(); return;
+    }
     const toggleBtn = event.target.closest('[data-toggle-password]');
     if (toggleBtn) {
       const input = document.getElementById(toggleBtn.dataset.togglePassword);
@@ -587,6 +622,7 @@ export function initAuth() {
   });
 
   body.addEventListener('submit', (event) => {
+    if (event.target.id === 'resetRequestForm') { event.preventDefault(); requestReset(); return; }
     if (event.target.id === 'authForm') {
       event.preventDefault();
       submitForm();

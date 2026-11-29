@@ -35,6 +35,10 @@ async function request(path, { method = 'GET', body } = {}) {
 }
 
 export const api = {
+  verifyRegistration: payload => request('/auth/register/verify', { method: 'POST', body: payload }),
+  resendRegistration: payload => request('/auth/register/resend', { method: 'POST', body: payload }),
+  requestPasswordReset: payload => request('/auth/password/request', { method: 'POST', body: payload }),
+  resetPassword: payload => request('/auth/password/reset', { method: 'POST', body: payload }),
   uploadReceipt: (orderId, file) => uploadPrivateFile(file, '/orders/' + encodeURIComponent(orderId) + '/receipt/authorize', '/orders/' + encodeURIComponent(orderId) + '/receipt/complete', request),
   config: () => request('/config'),
   products: () => request('/products'),
